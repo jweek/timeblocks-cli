@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="654" height="114" viewBox="0 0 654 114" role="img" aria-label="tb show -f team.tb --all --from 2025/3/3 -i 3h -w 56">
+<rect width="100%" height="100%" rx="6" fill="#14171b"/>
+<g font-family="Consolas, 'JetBrains Mono', monospace" font-size="14">
+<rect x="138" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="165" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="192" y="48" width="45" height="18" fill="#262c38"/>
+<rect x="237" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="264" y="48" width="45" height="18" fill="#262c38"/>
+<rect x="309" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="336" y="48" width="45" height="18" fill="#262c38"/>
+<rect x="381" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="408" y="48" width="45" height="18" fill="#262c38"/>
+<rect x="453" y="48" width="27" height="18" fill="#262c38"/>
+<rect x="480" y="48" width="162" height="18" fill="#262c38"/>
+<rect x="138" y="66" width="333" height="18" fill="#262c38"/>
+<rect x="471" y="66" width="171" height="18" fill="#262c38"/>
+<rect x="138" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="165" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="192" y="84" width="45" height="18" fill="#262c38"/>
+<rect x="237" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="264" y="84" width="45" height="18" fill="#262c38"/>
+<rect x="309" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="336" y="84" width="45" height="18" fill="#262c38"/>
+<rect x="381" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="408" y="84" width="45" height="18" fill="#262c38"/>
+<rect x="453" y="84" width="27" height="18" fill="#262c38"/>
+<rect x="480" y="84" width="162" height="18" fill="#262c38"/>
+<text x="12" y="25" fill="#d4d8de" xml:space="preserve">2025/03/03 00:00 to 2025/03/10 00:00  America/Chicago  3h per column</text>
+<text x="12" y="43" fill="#d4d8de" xml:space="preserve">              Mon 3   Tue 4   Wed 5   Thu 6   Fri 7   Sat 8   Sun 9</text>
+<text x="12" y="61" fill="#d4d8de" xml:space="preserve">Office hours  </text>
+<text x="165" y="61" fill="#3b82f6" xml:space="preserve">███</text>
+<text x="237" y="61" fill="#3b82f6" xml:space="preserve">███</text>
+<text x="309" y="61" fill="#3b82f6" xml:space="preserve">███</text>
+<text x="381" y="61" fill="#3b82f6" xml:space="preserve">███</text>
+<text x="453" y="61" fill="#3b82f6" xml:space="preserve">███</text>
+<text x="12" y="79" fill="#d4d8de" xml:space="preserve">On call       </text>
+<text x="471" y="79" fill="#10b981" xml:space="preserve">███████████████████</text>
+<text x="12" y="97" fill="#d4d8de" xml:space="preserve">team          </text>
+<text x="165" y="97" fill="#f59e0b" xml:space="preserve">███</text>
+<text x="237" y="97" fill="#f59e0b" xml:space="preserve">███</text>
+<text x="309" y="97" fill="#f59e0b" xml:space="preserve">███</text>
+<text x="381" y="97" fill="#f59e0b" xml:space="preserve">███</text>
+<text x="453" y="97" fill="#f59e0b" xml:space="preserve">███</text>
+</g>
+</svg>

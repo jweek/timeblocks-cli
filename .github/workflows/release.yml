@@ -1,0 +1,71 @@
+# Builds and tests the programs for each platform. A pushed tag such as v0.1.0 also makes a release
+# with the archives; "Run workflow" on the Actions page only builds them.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl: one Linux binary that runs on any distribution
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: linux-x86_64, test: true }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: linux-arm64, test: true }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-arm64, test: true }
+          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-x86_64, test: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x86_64, test: true }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - if: matrix.test
+        run: cargo test --locked --no-fail-fast --target ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          package="timeblocks-${{ matrix.name }}"
+          built="target/${{ matrix.target }}/release"
+          mkdir -p "dist/$package/man"
+          cp README.md LICENSE.txt "dist/$package/"
+          cp man/*.1 "dist/$package/man/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "$built/timeblocks.exe" "$built/tb.exe" "$built/tbjob.exe" "dist/$package/"
+            (cd dist && 7z a "$package.zip" "$package")
+          else
+            cp "$built/timeblocks" "$built/tbjob" "dist/$package/"
+            ln -s timeblocks "dist/$package/tb"
+            tar -C dist -czf "dist/$package.tar.gz" "$package"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

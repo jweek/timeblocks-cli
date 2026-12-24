@@ -1,0 +1,11 @@
+[package]
+name = "tbfile"
+description = "Read a tb file: named queries and their metadata"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+timeblocks-core = { path = "../core" }

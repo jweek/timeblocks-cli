@@ -1,0 +1,87 @@
+// supercomplicated.tb: every feature of a tb file in one place, for testing.
+//
+//   tb lint -f supercomplicated.tb
+//   tb show -f supercomplicated.tb              (the rows of @.rows)
+//   tb show --all -f supercomplicated.tb        (every query)
+//   tb show --rows '@launch @oncall' -f supercomplicated.tb
+//   tb check -f supercomplicated.tb             (the primary query)
+//   tb runs '@launch' -f supercomplicated.tb -n 5
+//   tb sum '@coverage' -f supercomplicated.tb --from 2026/12/1 --to 2027/1/1
+//   tb show -f supercomplicated.tb --watch
+//
+// Quote every @handle in PowerShell. A settings or metadata line is literal to the end of
+// the line, so a comment on one is part of its value: comments go on their own lines.
+
+@.primary: @coverage
+@.rows: @office, @oncall, @holiday, @coverage, @launch, @rare
+@.interval: 4h
+@.x-width: 84
+
+/* ---- the building blocks ---------------------------------------------- */
+
+@office: DW(mon-fri) AND H(9-17)      // a header and its query on one line
+@office.label: Office hours
+@office.color: #3B82F6
+@office.note: the usual week; /* not a comment */ and // not one either
+
+@oncall:                              // the query may start on the next line
+    DW(sat, sun)                      // weekends
+  OR (DW(fri) AND H(17-23))           /* friday evening */
+  OR (DW(mon) AND H(0-6))             // and early monday
+@oncall.label: On Call
+@oncall.color: #F59E0B
+@oncall.on-activate: notify-send "on call"
+@oncall.on-deactivate: notify-send "off call"
+
+@holiday: D(12/25) OR D(1/1) OR D(7/4) @weekday: DW(mon-fri) @weekend: DW(sat-sun)
+@holiday.label: Holidays
+@holiday.color: #EF4444
+
+/*
+@hidden: h(1)
+@hidden.label: nothing in a comment is read, headers included
+*/
+
+/* ---- queries built from queries ---------------------------------------- */
+
+@working: @office AND NOT @holiday
+@working.label: Working (no holidays)
+
+@coverage: (@working OR @oncall)        // forward and backward references both work
+  AND NOT (@holiday AND @weekend)       // a holiday on a weekend is not covered
+@coverage.label: Covered
+@coverage.color: #10B981
+
+@standup: @working AND H(9) AND N(0-14)
+@standup.label:Standup
+@standup.color: #8B5CF6
+
+@payday: DM(15) OR RDM(1)
+@payday.label: Payday
+@payday.color: #06B6D4
+
+@launch: @payday AND @working          // a payday that is also a working day
+@launch.label: Launch window
+
+@rare: @launch AND @standup AND M(dec)
+@rare.label: Rare
+@rare.color: #EC4899
+
+/* ---- a chain of five, defined out of order ----------------------------- */
+
+@level5: @level4 OR h(5-10)
+@level2: @level1 OR h(2)
+@level4: @level3 OR h(4)
+@level1: h(1)
+@level3: @level2 OR h(3)
+@level3.label: Hours 1 to 5, stacked
+
+/* ---- unnamed queries (query 1, query 2) and a mid-line header ---------- */
+
+@: DW(wed) AND H(12-13)                 // lunch on Wednesday
+@:
+  // an unnamed query on several lines
+  DW(thu)
+  AND H(14-16)
+
+@lower: dw(tue) and h(10) @Upper: dw(tue) and h(11)   // names ignore case: @LOWER, @upper

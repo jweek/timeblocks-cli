@@ -1,0 +1,148 @@
+.\" Manual page for tbjob.
+.TH TBJOB 1 "2026-12-25" "timeblocks 0.1.0" "User Commands"
+.SH NAME
+tbjob \- run commands when the schedules of a tb file turn on and off
+.SH SYNOPSIS
+.B tbjob \-f
+.I file
+.RB [ \-\-tz
+.IR zone ]
+.RB [ \-\-state
+.IR dir ]
+.br
+.B tbjob \-f
+.I file
+.B \-\-dry\-run
+.RB [ \-\-from
+.IR time ]
+.RB [ \-d
+.IR duration " | "
+.B \-\-to
+.IR time ]
+.RB [ \-\-tz
+.IR zone ]
+.SH DESCRIPTION
+.B tbjob
+is a scheduler. It reads named queries from a tb file (see
+.BR tb (1))
+and runs a command when a query turns on, when it turns off, while it is on,
+and after downtime. It runs in the foreground until it is interrupted.
+.SH OPTIONS
+.TP
+.BI \-f " file" "\fR,\fP \-\-file " file
+The file of jobs. Required.
+.TP
+.BI \-\-tz " zone"
+An IANA time zone. Default: the file\(aqs
+.BR @.zone ,
+then
+.BR TB_TZ ,
+then the machine\(aqs.
+A machine zone with no name is taken as UTC.
+.TP
+.BI \-\-state " dir"
+Where the heartbeat and the log are kept. Default:
+.IR file .state.
+.TP
+.B \-\-dry\-run
+Print the triggers of a window, one to a line, and run nothing.
+.TP
+.BI \-\-from " time" "\fR,\fP \-\-at " time
+The start of the window, as in
+.BR tb (1).
+Default: now.
+.TP
+.BI \-d " duration" "\fR,\fP \-\-duration " duration
+The length of the window. Default: 1d.
+.TP
+.BI \-\-to " time"
+The other end of the window, not included, instead of
+.BR \-d .
+.SH JOBS
+A job is a named query with at least one hook. A span is one unbroken stretch
+in which the query is on.
+.PP
+.EX
+@report: DW(mon\-fri) AND H(9\-17)
+@report.x\-on\-activated: report.sh \-\-from {start} \-\-to {end}
+@report.x\-on\-miss: report.sh \-\-count {count} {spans}
+.EE
+.TP
+.B x\-on\-activated
+When a span starts.
+.TP
+.B x\-on\-deactivated
+When a span ends.
+.TP
+.B x\-on\-tick
+At each tick boundary at which the query is on.
+.TP
+.B x\-on\-miss
+Once, after downtime, for the spans that passed unseen or were interrupted.
+.TP
+.B x\-interval
+The time between ticks, such as
+.BR 5n .
+Default: 1n.
+.TP
+.B x\-miss\-timer
+How late a trigger may run before it is missed. Default: 60 seconds.
+.TP
+.IB hook \-timeout
+How long the command of a hook may run, as in
+.BR x\-on\-tick\-timeout .
+Default: 60 seconds; 0 is no limit.
+.PP
+A value is one line and is taken literally, so a comment cannot follow it.
+.SH PLACEHOLDERS
+.TP
+.B {handle}
+The name of the query.
+.TP
+.B {label}
+Its label, else its name, quoted as one argument.
+.TP
+.BR {start} ", " {end}
+The start and end of the span, as
+.BR 2026\-12\-25T09:00:00\-06:00 ;
+empty if not within 5 years.
+.TP
+.B {count}
+The number of spans.
+.TP
+.B {spans}
+One argument for each span,
+.IR start / end .
+.PP
+.B {!spans}
+gives a literal
+.BR {spans} .
+The command also reads the spans as JSON on its standard input.
+.SH COMMANDS
+A command runs through
+.BR "sh \-c" ,
+in the folder of the file. It is not waited for. A trigger that finds the same
+hook of the same job still running is skipped.
+.PP
+When
+.B tbjob
+is stopped, running commands get SIGTERM, then SIGKILL after 10 seconds, and
+are logged as interrupted. Their spans go to
+.B x\-on\-miss
+at the next start.
+.SH FILES
+.TP
+.IB file .state/state.json
+The heartbeat and what is known of each job.
+.TP
+.IB file .state/tbjob.log
+Each trigger and how its command ended, as JSON lines, kept 30 days.
+.SH EXIT STATUS
+.TP
+.B 0
+Stopped, or the dry run is printed.
+.TP
+.B 2
+An error at the start.
+.SH SEE ALSO
+.BR tb (1)

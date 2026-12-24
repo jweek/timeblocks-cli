@@ -1,0 +1,41 @@
+// Quote every @handle: PowerShell reads a bare @handle as splatting.
+// A sample tb file. Try:
+//   tb lint -f sample.tb
+//   tb show -f sample.tb          (the primary query)
+//   tb show --all -f sample.tb
+//   tb check -f sample.tb
+//   tb show --subset '@office @oncall' -f sample.tb -i 2h
+//   tb check '@office' -f sample.tb
+//   tb spans '@payday' -f sample.tb -n 3
+
+// what tb check -f sample.tb asks about (settings take no trailing comment)
+@.primary: @workday
+@.interval: 3h
+@.subset: @office @oncall @payday 
+
+@office: DW(mon-fri) AND H(9-17, 3)
+@office.label: Office hours
+@office.color: #3B82F6
+
+@oncall:
+  DW(sat, sun)              // weekends
+  OR (DW(fri) AND H(17-23)) /* friday evening */
+@oncall.label: On Call
+@oncall.color: #F59E0B
+
+@standup: DW(mon-fri) AND H(9) AND N(0-14)
+@standup.label:Standup
+@standup.note: a 15 minute window each weekday morning
+@standup.color: #ffb3e6
+
+@payday: DM(15) OR RDM(1)
+@payday.label: Payday
+@payday.color: #a1006c
+
+@workday: @office AND NOT @payday   // a query that uses two others
+@workday.label: Office, not payday
+
+// an unnamed query: it is called "query 1"
+@: H(22-6) or @standup and D(1/3)
+
+

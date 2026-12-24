@@ -1,0 +1,435 @@
+.\" Manual page for tb, also installed as timeblocks.
+.TH TB 1 "2026-12-25" "timeblocks 0.1.0" "User Commands"
+.SH NAME
+tb, timeblocks \- ask a TimeBlocks schedule whether it is on, and when
+.SH SYNOPSIS
+.B tb
+.I command
+.RI [ schedule ...]
+.RI [ option ...]
+.br
+.B tb completions
+.BR bash | zsh | fish | powershell
+.br
+.B tb
+.BR help " | " \-\-version
+.SH DESCRIPTION
+.B tb
+reads a schedule written in the TimeBlocks language and says whether it is on,
+when it is next on, or draws it.
+.B timeblocks
+is the same program under its long name.
+.PP
+A
+.I schedule
+is one quoted argument, such as
+.BR "\(aqDW(mon\-fri) AND H(9\-17)\(aq" ,
+or
+.B \-
+to read it from standard input, or
+.BI @ handle
+to take a query of the
+.B \-f
+file.
+The language is described at
+.IR https://timeblocks.org/docs/syntax .
+.PP
+A time range leaves out its end:
+.B T(9\-17)
+is off at exactly 17:00:00.
+A skipped hour moves forward by its length, and a repeated hour is the earlier one.
+.SH COMMANDS
+.TP
+.B check
+Print
+.B on
+or
+.BR off :
+is the schedule on at any moment of the window?
+.TP
+.B next
+The next second it is on, after the start.
+.TP
+.B prev
+The last second it was on, before the start.
+.TP
+.B spans
+The next stretches it is on, as
+.IR "start " "to" " end" ,
+where
+.I end
+is the first second it is off again.
+.B ...
+is a side that goes past the window.
+.TP
+.B sum
+How long it is on in the window, in seconds that really pass.
+.TP
+.B bits
+For each query, a line of handle, label and one bit for each tick, separated by tabs.
+.TP
+.B describe
+A short English description.
+.TP
+.B explain
+The schedule with every operation in parentheses.
+.TP
+.B show
+A timeline with a row for each query. A column is on if the query is on at any
+moment of it. The window starts on a clean multiple of the column length, so it
+can begin before the start.
+.TP
+.B cal
+A day, week, month or year as a calendar, each cell coloured by how much of it
+the queries cover.
+.TP
+.B lint
+Everything wrong with the file of
+.BR \-f .
+.TP
+.B keys
+The property keys of a query or, with
+.BR @. ,
+of the file.
+.TP
+.B get
+The value of a property.
+.TP
+.B set
+Set a property in the file of
+.BR \-f .
+.TP
+.B completions
+Print a completion script for a shell.
+.SH OPTIONS
+A command refuses the options it does not use.
+.SS Queries
+.TP
+.BI \-f " file" "\fR,\fP \-\-file " file
+A tb file of named queries; see
+.BR "TB FILES" .
+There is no default file.
+.TP
+.BI \-\-subset " \(aq@a @b\(aq"
+The queries to work on.
+.TP
+.B \-\-all
+Every query.
+.TP
+.BI \-\-tz " zone"
+An IANA time zone, such as
+.BR America/Chicago .
+Default: the file\(aqs
+.BR @.zone ,
+then
+.BR TB_TZ ,
+then the machine\(aqs.
+A machine zone with no name is taken as UTC.
+.SS The window
+These apply to
+.BR check ", " next ", " prev ", " spans ", " sum ", " bits ", " show " and " cal .
+.TP
+.BI \-\-from " time" "\fR,\fP \-\-at " time
+The start, as one option with two names. See
+.BR TIMES .
+Default: now, or today at 00:00 for
+.BR show " and " bits .
+.TP
+.BI \-d " duration" "\fR,\fP \-\-duration " duration
+The length of the window. See
+.BR DURATIONS .
+.TP
+.BI \-\-to " time"
+The other end of the window, not included, instead of
+.BR \-d .
+.PP
+.B prev
+and
+.B spans \-\-back
+look back, so their
+.B \-\-to
+is earlier than the start.
+What the window means:
+.TP
+.B check
+On at any moment of it. Default: the finest part of the start.
+.TP
+.BR next ", " prev ", " spans
+How far to look. Default: 5 years.
+.TP
+.B sum
+What is counted. A start and an end are both needed.
+.TP
+.B bits
+What is printed. Default: the file\(aqs
+.BR @.duration ,
+else
+.BR 1w .
+.TP
+.B show
+What is drawn.
+.B \-i
+or
+.B \-w
+may go with it, not both.
+.TP
+.B cal
+Every period of the view that it touches, up to 1000.
+.SS Output
+.TP
+.B \-\-json
+One JSON object, for
+.BR check ", " next ", " prev ", " spans ", " sum ", " bits ", " keys " and " get .
+.TP
+.BR \-q ", " \-\-quiet
+Print nothing; the exit status is the answer. For
+.BR check ", " next ", " prev ", " spans ", " sum " and " bits .
+.TP
+.BI \-\-color " when"
+.BR always ", " never " or " auto
+(default), for
+.BR show " and " cal .
+.SS spans
+.TP
+.BI \-n " count" "\fR,\fP \-\-count " count
+How many, from 1 to 10000. Default: 5.
+.TP
+.B \-\-back
+The last ones before the start.
+.TP
+.B \-\-each
+The spans of each query on its own, labelled.
+.SS sum
+.TP
+.BI \-u " interval" "\fR,\fP \-\-unit " interval
+Count the ticks of this length that are ever on, as
+.BR "5 of 7" .
+.SS bits
+.TP
+.BI \-i " interval" "\fR,\fP \-\-interval " interval
+The length of a tick, which may be whole months and years. Default: the file\(aqs
+.BR @.interval ,
+else
+.BR 1h .
+.TP
+.BI \-\-format " format"
+.B 01
+(default) or
+.BR hex .
+.SS show
+.TP
+.BI \-i " interval" "\fR,\fP \-\-interval " interval
+The length of a column. Default: the file\(aqs
+.BR @.interval ,
+else the shortest that fits.
+.TP
+.BI \-w " columns" "\fR,\fP \-\-width " columns
+The number of columns. Default: the file\(aqs
+.BR @.x\-width ,
+else
+.B COLUMNS
+(else 100) less the labels.
+.SS cal
+.TP
+.BI \-\-view " view"
+.BR day ", " week ", " month " (default) or " year .
+.TP
+.BI \-\-week\-start " day"
+.B mon
+(default) or
+.BR sun .
+.SS show and cal
+.TP
+.B \-\-watch
+Draw again as time passes, and when the file of
+.BR \-f ,
+if one is given, changes. See
+.BR KEYS .
+.SH TIMES
+A date, a time or both, on the wall clock of the zone:
+.BR 2026/12/24 ,
+.BR 9:30 ,
+.BR "\(aq2026/12/24 9:30:15\(aq" ,
+.BR 12/24 ,
+.BR 2026/12 .
+A date alone is 00:00:00 and a time alone is today.
+.PP
+.B check
+also reads how much was written, zeros included: a date is a day,
+.B 2026/12
+a month,
+.B 9
+an hour,
+.B 9:00
+a minute and
+.B 9:00:00
+a second.
+.SH DURATIONS
+Terms of a number and a unit, joined by
+.BR + " and " \- ,
+such as
+.B 90n
+or
+.BR "\(aq1y + 6m\(aq" .
+The units are
+.B y
+(year),
+.B m
+(month),
+.B w
+(week),
+.B d
+(day),
+.B h
+(hour),
+.B n
+(minute) and
+.B s
+(second).
+.PP
+An
+.I interval
+is the same without
+.BR y " and " m ,
+except for
+.BR "bits \-i" .
+.SH KEYS
+With
+.B \-\-watch
+on a terminal:
+.TP
+.BR h ", " a ", " left "; " l ", " d ", " right
+Move earlier or later. In
+.BR show ,
+with shift, a page.
+.TP
+.BR k ", " w ", " up "; " j ", " s ", " down
+Zoom in or out.
+.TP
+.BR t ", " Home
+Back to what the command line gave.
+.TP
+.BR q ", " Ctrl\-C
+Quit.
+.SH TB FILES
+A text file of named queries. A query starts at a header,
+.BI @ handle :\fR,
+and runs to the next one.
+.B @:
+is an unnamed query.
+Comments are
+.B //
+and
+.BR "/* */" .
+.PP
+.EX
+@office: DW(mon\-fri) AND H(9\-17)
+@weekend: DW(sat\-sun)
+@weekend.label: Days off
+@weekend.color: #FF8800
+@holiday: D(12/25) OR D(1/1)
+@working: @office AND NOT @holiday
+
+@.primary: @working
+@.zone: America/Chicago
+.EE
+.PP
+.BI @ handle
+in a query stands for
+.BI "( " "that query" " )" \fR.
+It may be defined before or after; a cycle is an error.
+.PP
+.BI @ handle . key : " value"
+is a property of a query:
+.BR label ", " color " or " note .
+.BI @. key : " value"
+is a property of the file:
+.BR primary ", " subset ", " interval ", " duration ", " zone ", " column ", " locale " or " x\-width .
+A property is one line, and its value is taken literally, so a comment after it
+is part of the value. A key that starts with
+.B x\-
+is free for any tool.
+.PP
+A command works on the queries of
+.B \-\-subset
+or of an argument made only of handles, else all of them with
+.BR \-\-all ,
+else the queries given as arguments, else
+.BR @.subset ,
+else the primary query, which is the one
+.B @.primary
+names or the first.
+.BR check ", " explain ", " describe ", " show ", " cal " and " bits
+give a line or row for each;
+.BR next ", " prev ", " spans " and " sum
+join them with OR.
+.PP
+Quote a handle on the command line where the shell would read
+.BR @ .
+.PP
+.B keys
+and
+.B get
+read the properties, and
+.B set
+writes one:
+.PP
+.EX
+tb keys \(aq@office\(aq \-f team.tb
+tb get  \(aq@office.label\(aq \-f team.tb
+tb set  \(aq@office.color\(aq \(aq#F59E0B\(aq \-f team.tb
+tb keys \-\-all \-\-json \-f team.tb
+.EE
+.PP
+.B set
+changes the last line that sets the property, or adds one line, and leaves the
+rest of the file as it was. A word
+.B \-\-
+ends the options, for a value that starts with a dash.
+.SH ENVIRONMENT
+.TP
+.B TB_TZ
+The time zone, when neither
+.B \-\-tz
+nor the file gives one.
+.TP
+.B COLUMNS
+The width of the terminal, for
+.BR show .
+.TP
+.B NO_COLOR
+Draw without colour.
+.TP
+.BR COLORTERM ", " TERM
+Say which colours the terminal has.
+.SH EXIT STATUS
+.TP
+.B 0
+On
+.RB ( check ),
+or something was found.
+.TP
+.B 1
+Off, or nothing was found
+.RB ( next ", " prev ", " spans ", " sum ", " get ).
+For
+.BR lint ,
+the file has errors.
+.TP
+.B 2
+An error, reported on standard error.
+.SH EXAMPLES
+.EX
+tb check \(aqDW(mon\-fri) AND T(9\-17)\(aq
+tb next \(aqDW(fri) AND RDM(1\-7)\(aq \-\-from 2026/12/22
+tb spans \(aqDW(mon\-fri) AND H(9\-17)\(aq \-n 3
+tb sum \(aqDW(mon\-fri) AND H(9\-17)\(aq \-\-from 2026/12/21 \-d 1w
+tb show \-f team.tb \-\-all \-\-watch
+tb cal \(aqDW(mon)\(aq \-d 2m
+.EE
+.PP
+From cron, on the last Friday of the month:
+.PP
+.EX
+0 17 * * 5  tb check \-q \(aqRDM(1\-7)\(aq && /usr/local/bin/month\-end
+.EE

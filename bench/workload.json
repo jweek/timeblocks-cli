@@ -1,0 +1,18 @@
+{ "zone": "UTC", "cases": [ 
+{ "name": "parse simple", "schedule": "DW(mon-fri) AND T(9-17)", "op": "parse", "fromMs": 1797897600000 }, 
+{ "name": "parse complex", "schedule": "((DW(1-5) AND T(9-17)) - D(12/25) - D(1/1) - D(7/4)) OR (DM(15) AND H(9)) OR (RDM(1) AND DW(fri) AND T(17-23))", "op": "parse", "fromMs": 1797897600000 }, 
+{ "name": "parse repeat", "schedule": "R(3D, 1H, 2026/1/1 9:00)", "op": "parse", "fromMs": 1797897600000 }, 
+{ "name": "is_active workday", "schedule": "DW(mon-fri) AND T(9-17)", "op": "active", "fromMs": 1797897600000 }, 
+{ "name": "is_active complex", "schedule": "((DW(1-5) AND T(9-17)) - D(12/25) - D(1/1)) OR (DM(15) AND H(9))", "op": "active", "fromMs": 1797897600000 }, 
+{ "name": "range week hourly", "schedule": "DW(mon-fri) AND T(9-17)", "op": "range", "tick": 3600, "count": 168, "fromMs": 1797897600000 }, 
+{ "name": "range year daily", "schedule": "((DW(1-5) AND T(9-17)) - D(12/25) - D(1/1)) OR (DM(15) AND H(9))", "op": "range", "tick": 86400, "count": 365, "fromMs": 1797897600000 }, 
+{ "name": "range month by minute", "schedule": "DW(mon-fri) AND T(9-17) AND N(0-29)", "op": "range", "tick": 60, "count": 43200, "fromMs": 1797897600000 }, 
+{ "name": "range repeat daily", "schedule": "R(3D, 1H, 2026/1/1 9:00)", "op": "range", "tick": 86400, "count": 730, "fromMs": 1797897600000 }, 
+{ "name": "next weekday morning", "schedule": "DW(mon-fri) AND T(9-17)", "op": "next", "fromMs": 1797897600000 }, 
+{ "name": "next last friday", "schedule": "RDM(1-7) AND DW(fri) AND T(17-23)", "op": "next", "fromMs": 1797897600000 }, 
+{ "name": "next leap day", "schedule": "M(2) AND DM(29)", "op": "next", "fromMs": 1797897600000 }, 
+{ "name": "next rare minute", "schedule": "M(2) AND DM(29) AND T(3:07:11)", "op": "next", "fromMs": 1797897600000 }, 
+{ "name": "prev leap day", "schedule": "M(2) AND DM(29)", "op": "prev", "fromMs": 1797897600000 }, 
+{ "name": "describe simple", "schedule": "DW(mon-fri) AND T(9-17) - T(12-13)", "op": "describe", "fromMs": 1797897600000 }, 
+{ "name": "describe complex", "schedule": "((DW(1-5) AND T(9-17)) - D(12/25) - D(1/1) - D(7/4)) OR (DM(15) AND H(9)) OR (RDM(1) AND DW(fri) AND T(17-23))", "op": "describe", "fromMs": 1797897600000 } ]
+}

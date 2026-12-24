@@ -1,0 +1,15 @@
+[package]
+name = "timeblocks-core"
+description = "TimeBlocks schedule language: parse a schedule and ask when it is on"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
