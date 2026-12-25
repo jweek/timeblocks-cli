@@ -5,9 +5,11 @@ use crate::at::At;
 use crate::blend::Blend;
 use crate::cli::Cli;
 use crate::clock::Clock;
+use crate::html::Html;
 use crate::color::{Color, Rgb};
 use crate::extent::Extent;
 use crate::period::{CalView, Period};
+use crate::square::Square;
 use crate::subset::Subset;
 use crate::window::Window;
 use jiff::civil::{Date, DateTime, Weekday};
@@ -26,6 +28,8 @@ struct Row {
     label: String,
     schedule: Schedule,
     rgb: Rgb,
+    /// the color the query names, if it names one
+    named: Option<Rgb>,
 }
 
 /// what a drawing needs to colour its cells
@@ -33,13 +37,16 @@ struct Paint<'a> {
     rows: &'a [Row],
     color: Color,
     today: Date,
+    /// --format utf8: the square of each row
+    squares: Option<Vec<&'static str>>,
 }
 
 pub struct Cal;
 
 impl Cal {
     pub fn run(args: &Args) -> Result<(), String> {
-        print!("{}", Self::render(args, None, false)?.0);
+        let drawing = Self::render(args, None, false)?.0;
+        print!("{}", if args.format.as_deref() == Some("html") { Html::pre(&drawing) } else { drawing });
         Ok(())
     }
 
@@ -48,20 +55,26 @@ impl Cal {
     pub fn render(args: &Args, period: Option<Period>, keys: bool) -> Result<(String, Period), String> {
         let subset = Subset::resolve(args)?;
         let zone = Cli::zone(args, &subset.source)?;
-        let color = Color::detect(args.color.as_deref())?;
+        let utf8 = args.format.as_deref() == Some("utf8");
+        // the squares carry the color
+        let color = if utf8 { Color::Plain } else { Color::detect(args.color.as_deref(), args.format.as_deref() == Some("html"))? };
         let mut rows = Vec::new();
         for (i, query) in subset.list.iter().enumerate() {
             let schedule = Schedule::new(&query.expression, &zone).map_err(|e| match &query.prefix {
                 Some(name) => format!("{name}: {}", e.message()),
                 None => e.message().to_string(),
             })?;
-            rows.push(Row { label: query.label.clone(), schedule, rgb: query.color.unwrap_or(Color::ROWS[i % Color::ROWS.len()]) });
+            rows.push(Row { label: query.label.clone(), schedule, rgb: query.color.unwrap_or(Color::ROWS[i % Color::ROWS.len()]), named: query.color });
         }
         let clock = Schedule::new("NONE", &zone).map_err(|e| e.message().to_string())?;
         let now = Clock::now_ms();
         let today = Window::datetime(&clock, now)?.date();
         let (given, days) = Self::period(args, &clock, now)?;
-        let paint = Paint { rows: &rows, color, today };
+        let squares = utf8.then(|| Square::assign(&rows.iter().map(|r| r.named).collect::<Vec<_>>()));
+        if utf8 && given.view == CalView::Year {
+            return Err("--format utf8 has no year view: use day, week or month".into());
+        }
+        let paint = Paint { rows: &rows, color, today, squares };
 
         // every period from the one shown to the one that holds the last day of the window
         let mut shown = period.unwrap_or(given);
@@ -71,7 +84,10 @@ impl Cal {
             if count > MOST {
                 return Err(format!("the window is more than {MOST} periods of the view"));
             }
-            out.push_str(&Self::draw(&paint, &clock, &zone, shown)?);
+            out.push_str(&match &paint.squares {
+                Some(squares) => Self::squared(&paint, squares, &clock, &zone, shown)?,
+                None => Self::draw(&paint, &clock, &zone, shown)?,
+            });
             let next = shown.moved(1);
             if next == shown || shown.bounds().is_none_or(|(_, end)| end > last_day) {
                 break;
@@ -89,15 +105,14 @@ impl Cal {
     fn draw(paint: &Paint, clock: &Schedule, zone: &str, shown: Period) -> Result<String, String> {
         let (first, end) = shown.bounds().ok_or("the calendar does not reach that far")?;
         let mut out = String::new();
+        let _ = writeln!(out, "{}", Self::title(zone, shown.view, first, end)?);
         match shown.view {
             CalView::Month => {
-                let _ = writeln!(out, "{} {}  {}", MONTHS[first.month() as usize - 1], first.year(), zone);
                 for line in Self::month(&paint, &clock, first, shown.week_start)? {
                     let _ = writeln!(out, "{line}");
                 }
             }
             CalView::Year => {
-                let _ = writeln!(out, "{}  {}", first.year(), zone);
                 for quarter in 0..4 {
                     let blocks = (0..3)
                         .map(|i| Self::month_block(&paint, &clock, first.checked_add((quarter * 3 + i).months()).map_err(|e| e.to_string())?, shown.week_start))
@@ -108,8 +123,6 @@ impl Cal {
                 }
             }
             CalView::Week => {
-                let last = end.checked_sub(1.day()).map_err(|e| e.to_string())?;
-                let _ = writeln!(out, "{}/{:02}/{:02} to {}/{:02}/{:02}  {}", first.year(), first.month(), first.day(), last.year(), last.month(), last.day(), zone);
                 let days: Vec<Date> = (0..7).map(|i| first.checked_add(i.days()).map_err(|e| e.to_string())).collect::<Result<_, _>>()?;
                 let head: Vec<String> = days.iter().map(|d| format!("{} {:>2}", DAYS[d.weekday().to_monday_zero_offset() as usize], d.day())).collect();
                 let _ = writeln!(out, "   {}", head.join(" "));
@@ -121,7 +134,6 @@ impl Cal {
                 }
             }
             CalView::Day => {
-                let _ = writeln!(out, "{} {}/{:02}/{:02}  {}", DAYS[first.weekday().to_monday_zero_offset() as usize], first.year(), first.month(), first.day(), zone);
                 for hour in 0..24 {
                     let _ = writeln!(out, "{hour:02}:00 {}", Self::hour_cell(&paint, &clock, first, hour, 20)?);
                 }
@@ -132,6 +144,86 @@ impl Cal {
             for row in paint.rows {
                 let _ = writeln!(out, "{}: {}", row.label, Self::spans(&clock, row, first)?);
             }
+        }
+        Ok(out)
+    }
+
+    fn title(zone: &str, view: CalView, first: Date, end: Date) -> Result<String, String> {
+        Ok(match view {
+            CalView::Month => format!("{} {}  {}", MONTHS[first.month() as usize - 1], first.year(), zone),
+            CalView::Year => format!("{}  {}", first.year(), zone),
+            CalView::Week => {
+                let last = end.checked_sub(1.day()).map_err(|e| e.to_string())?;
+                format!("{}/{:02}/{:02} to {}/{:02}/{:02}  {}", first.year(), first.month(), first.day(), last.year(), last.month(), last.day(), zone)
+            }
+            CalView::Day => format!("{} {}/{:02}/{:02}  {}", DAYS[first.weekday().to_monday_zero_offset() as usize], first.year(), first.month(), first.day(), zone),
+        })
+    }
+
+    /// one period in squares. Text goes after the squares of a line, as squares are not as wide as letters
+    fn squared(paint: &Paint, squares: &[&'static str], clock: &Schedule, zone: &str, shown: Period) -> Result<String, String> {
+        let (first, end) = shown.bounds().ok_or("the calendar does not reach that far")?;
+        let mut out = String::new();
+        let _ = writeln!(out, "{}", Self::title(zone, shown.view, first, end)?);
+        let mut several = false;
+        let mut square = |a: DateTime, b: DateTime, tick: i64| -> Result<&'static str, String> {
+            let on = paint.rows.iter().map(|r| Ok(Self::coverage(clock, r, a, b, tick)? > 0.0)).collect::<Result<Vec<_>, String>>()?;
+            let found = Square::cell(&on, squares);
+            several |= found == Square::SEVERAL;
+            Ok(found)
+        };
+        let next = |day: Date| day.checked_add(1.day()).map_err(|e| e.to_string());
+        let hour_of = |day: Date, hour: i8| -> Result<(DateTime, DateTime), String> {
+            let until = if hour == 23 { next(day)?.at(0, 0, 0, 0) } else { day.at(hour + 1, 0, 0, 0) };
+            Ok((day.at(hour, 0, 0, 0), until))
+        };
+        match shown.view {
+            CalView::Month => {
+                let lead = if shown.week_start == Weekday::Sunday { first.weekday().to_sunday_zero_offset() } else { first.weekday().to_monday_zero_offset() } as usize;
+                let days = first.days_in_month() as usize;
+                for week in 0..(lead + days).div_ceil(7) {
+                    let mut line = String::new();
+                    let mut dates = Vec::new();
+                    for cell in week * 7..week * 7 + 7 {
+                        if cell < lead || cell >= lead + days {
+                            line.push_str(Square::OUTSIDE);
+                            continue;
+                        }
+                        let day = first.with().day((cell - lead + 1) as i8).build().map_err(|e| e.to_string())?;
+                        line.push_str(square(day.at(0, 0, 0, 0), next(day)?.at(0, 0, 0, 0), 900)?);
+                        dates.push(day.day());
+                    }
+                    let (from, to) = (dates.first().copied().unwrap_or(0), dates.last().copied().unwrap_or(0));
+                    let range = if from == to { from.to_string() } else { format!("{from}-{to}") };
+                    let _ = writeln!(out, "{line}  {range}");
+                }
+            }
+            CalView::Week => {
+                let days: Vec<Date> = (0..7).map(|i| first.checked_add(i.days()).map_err(|e| e.to_string())).collect::<Result<_, _>>()?;
+                let head: Vec<String> = days.iter().map(|d| format!("{} {}", DAYS[d.weekday().to_monday_zero_offset() as usize], d.day())).collect();
+                let _ = writeln!(out, "{}", head.join(", "));
+                for hour in 0..24 {
+                    let mut line = format!("{hour:02} ");
+                    for day in &days {
+                        let (a, b) = hour_of(*day, hour)?;
+                        line.push_str(square(a, b, 60)?);
+                    }
+                    let _ = writeln!(out, "{line}");
+                }
+            }
+            CalView::Day => {
+                for hour in 0..24 {
+                    let (a, b) = hour_of(first, hour)?;
+                    let _ = writeln!(out, "{hour:02} {}", square(a, b, 60)?);
+                }
+            }
+            CalView::Year => return Err("--format utf8 has no year view: use day, week or month".into()),
+        }
+        for (row, own) in paint.rows.iter().zip(squares) {
+            let _ = writeln!(out, "{own} {}", row.label);
+        }
+        if several {
+            let _ = writeln!(out, "{} more than one", Square::SEVERAL);
         }
         Ok(out)
     }

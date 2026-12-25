@@ -32,11 +32,7 @@ pub struct BitsCommand;
 
 impl BitsCommand {
     pub fn run(args: &Args) -> Result<i32, String> {
-        let hex = match args.format.as_deref() {
-            None | Some("01") => false,
-            Some("hex") => true,
-            Some(other) => return Err(format!("--format \"{other}\" is not 01 or hex")),
-        };
+        let hex = args.format.as_deref() == Some("hex");
         let subset = Subset::resolve(args)?;
         let zone = Cli::zone(args, &subset.source)?;
         let clock = Schedule::new("NONE", &zone).map_err(|e| e.message().to_string())?;

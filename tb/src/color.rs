@@ -10,8 +10,8 @@ pub enum Color {
 pub type Rgb = (u8, u8, u8);
 
 impl Color {
-    /// `choice` is --color: always, never or auto
-    pub fn detect(choice: Option<&str>) -> Result<Color, String> {
+    /// `choice` is --color: always, never or auto. HTML has every colour, whatever the terminal, unless it is never
+    pub fn detect(choice: Option<&str>, html: bool) -> Result<Color, String> {
         use std::io::IsTerminal;
         let allowed = match choice.unwrap_or("auto") {
             "always" => true,
@@ -19,7 +19,15 @@ impl Color {
             "auto" => std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none(),
             other => return Err(format!("--color \"{other}\" is not always, never or auto")),
         };
+        if html {
+            return Ok(if choice == Some("never") { Color::Plain } else { Color::TrueColor });
+        }
         if !allowed {
+            return Ok(Color::Plain);
+        }
+        // an old Windows console shows the codes as text until it is told to read them
+        #[cfg(windows)]
+        if std::io::stdout().is_terminal() && !crossterm::ansi_support::supports_ansi() {
             return Ok(Color::Plain);
         }
         let colorterm = std::env::var("COLORTERM").unwrap_or_default();

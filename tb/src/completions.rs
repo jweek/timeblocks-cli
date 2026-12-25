@@ -6,8 +6,8 @@ use crate::args::Args;
 pub const COMMANDS: [&str; 16] = ["check", "next", "prev", "explain", "describe", "bits", "cal", "spans", "sum", "lint", "keys", "get", "set", "show", "completions", "help"];
 
 /// every option, long and short, that a script offers
-pub const OPTIONS: [&str; 30] = [
-    "--tz", "--at", "--json", "--quiet", "-q", "--duration", "-d", "--file", "-f", "--count", "-n", "--back", "--all", "--subset", "--watch", "--each", "--format", "--unit", "-u", "--from",
+pub const OPTIONS: [&str; 29] = [
+    "--tz", "--at", "--quiet", "-q", "--duration", "-d", "--file", "-f", "--count", "-n", "--back", "--all", "--subset", "--watch", "--each", "--format", "--unit", "-u", "--from",
     "--to", "--interval", "-i", "--width", "-w", "--color", "--view", "--week-start", "--help", "--version",
 ];
 

@@ -1,5 +1,5 @@
 .\" Manual page for tb, also installed as timeblocks.
-.TH TB 1 "2026-12-25" "timeblocks 0.1.0" "User Commands"
+.TH TB 1 "2026-12-25" "timeblocks 0.2.0" "User Commands"
 .SH NAME
 tb, timeblocks \- ask a TimeBlocks schedule whether it is on, and when
 .SH SYNOPSIS
@@ -177,9 +177,20 @@ may go with it, not both.
 Every period of the view that it touches, up to 1000.
 .SS Output
 .TP
-.B \-\-json
-One JSON object, for
+.BI \-\-format " format"
+.B json
+prints one JSON object, for
 .BR check ", " next ", " prev ", " spans ", " sum ", " bits ", " keys " and " get .
+.B html
+and
+.B utf8
+say how
+.BR show " and " cal
+draw, and
+.BR 01 " and " hex
+how
+.B bits
+writes. A command refuses a format it does not have.
 .TP
 .BR \-q ", " \-\-quiet
 Print nothing; the exit status is the answer. For
@@ -189,6 +200,24 @@ Print nothing; the exit status is the answer. For
 .BR always ", " never " or " auto
 (default), for
 .BR show " and " cal .
+.TP
+.B \-\-format html
+Draw as one
+.B <pre>
+element of HTML with inline styles, in full colour, to save, paste or mail.
+The output is ASCII. Not with
+.BR \-\-watch .
+.TP
+.B \-\-format utf8
+Draw in coloured squares, to paste into a message: a square for each query,
+a white one for off and a black one for more than one.
+.B show
+has 14 to a row unless
+.B \-w
+says.
+.B cal
+has no year view in it. Not with
+.BR \-\-watch " or " \-\-color .
 .SS spans
 .TP
 .BI \-n " count" "\fR,\fP \-\-count " count
@@ -378,7 +407,7 @@ writes one:
 tb keys \(aq@office\(aq \-f team.tb
 tb get  \(aq@office.label\(aq \-f team.tb
 tb set  \(aq@office.color\(aq \(aq#F59E0B\(aq \-f team.tb
-tb keys \-\-all \-\-json \-f team.tb
+tb keys \-\-all \-\-format json \-f team.tb
 .EE
 .PP
 .B set

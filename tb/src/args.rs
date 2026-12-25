@@ -1,5 +1,7 @@
 //! The command line: a command, one schedule and the options.
 
+use crate::format::Format;
+
 /// what was asked for on the command line
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -28,6 +30,7 @@ pub struct Args {
     /// the schedule texts; a lone `-` means read it from standard input
     pub schedules: Vec<String>,
     pub tz: Option<String>,
+    /// --format json
     pub json: bool,
     /// print nothing: the exit code is the answer
     pub quiet: bool,
@@ -59,7 +62,7 @@ pub struct Args {
     pub width: Option<String>,
     /// the queries of the file to work on, `@a @b`
     pub subset: Option<String>,
-    /// bits: how the bits are written, 01 or hex
+    /// the format to write in, one of those the command has
     pub format: Option<String>,
     /// show: always, never or auto
     pub color: Option<String>,
@@ -134,7 +137,7 @@ impl Args {
                 typed.push(name.clone());
             }
             match name.as_str() {
-                "--json" => args.json = true,
+                "--json" => return Err("--json is now --format json".into()),
                 "-q" | "--quiet" => args.quiet = true,
                 "--back" => args.back = true,
                 "--watch" => args.watch = true,
@@ -175,23 +178,65 @@ impl Args {
         if args.to.is_some() && args.duration.is_some() {
             return Err("give -d or --to, not both".into());
         }
+        args.check_format()?;
+        args.json = args.format.as_deref() == Some("json");
         Ok(args)
+    }
+
+    fn check_format(&self) -> Result<(), String> {
+        let Some(format) = self.format.as_deref() else { return Ok(()) };
+        let formats = Format::of(self.command);
+        if !formats.is_empty() && !formats.contains(&format) {
+            return Err(format!("{} has no --format {format}: it has {}", self.name(), formats.join(", ")));
+        }
+        if matches!(self.command, Command::Show | Command::Cal) {
+            if self.watch {
+                return Err(format!("--format {format} draws once: it cannot be used with --watch"));
+            }
+            if format == "utf8" && self.color.is_some() {
+                return Err("--format utf8 has its own colors: it cannot be used with --color".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// the command as typed
+    fn name(&self) -> &'static str {
+        match self.command {
+            Command::Check => "check",
+            Command::Next => "next",
+            Command::Prev => "prev",
+            Command::Spans => "spans",
+            Command::Sum => "sum",
+            Command::Show => "show",
+            Command::Bits => "bits",
+            Command::Cal => "cal",
+            Command::Explain => "explain",
+            Command::Describe => "describe",
+            Command::Lint => "lint",
+            Command::Keys => "keys",
+            Command::Get => "get",
+            Command::Set => "set",
+            Command::Completions => "completions",
+            Command::Help => "help",
+            Command::Version => "version",
+        }
     }
 
     /// the options a method uses, by their long names. `--tz`, `-f`, `--subset` and `--all` are
     /// used by every method that reads queries
     fn allowed(command: Command) -> &'static [&'static str] {
         match command {
-            Command::Check | Command::Next | Command::Prev => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--json", "--quiet"],
-            Command::Spans => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--count", "--back", "--each", "--json", "--quiet"],
-            Command::Sum => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--unit", "--json", "--quiet"],
-            Command::Show => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--interval", "--width", "--color", "--watch"],
-            Command::Cal => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--view", "--week-start", "--color", "--watch"],
-            Command::Bits => &["--tz", "--file", "--subset", "--all", "--from", "--interval", "--duration", "--to", "--format", "--json", "--quiet"],
+            Command::Check | Command::Next | Command::Prev => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--format", "--quiet"],
+            Command::Spans => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--count", "--back", "--each", "--format", "--quiet"],
+            Command::Sum => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--unit", "--format", "--quiet"],
+            Command::Show => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--interval", "--width", "--color", "--watch", "--format"],
+            Command::Cal => &["--tz", "--file", "--subset", "--all", "--from", "--duration", "--to", "--view", "--week-start", "--color", "--watch", "--format"],
+            Command::Bits => &["--tz", "--file", "--subset", "--all", "--from", "--interval", "--duration", "--to", "--format", "--quiet"],
             Command::Explain | Command::Describe => &["--tz", "--file", "--subset", "--all"],
             Command::Lint => &["--file"],
-            Command::Keys => &["--file", "--all", "--json"],
-            Command::Get => &["--file", "--json"],
+            Command::Keys => &["--file", "--all", "--format"],
+            Command::Get => &["--file", "--format"],
             Command::Set => &["--file"],
             Command::Completions | Command::Help | Command::Version => &[],
         }
@@ -210,27 +255,12 @@ impl Args {
             other => other,
         }
         .to_string();
-        let name = match self.command {
-            Command::Check => "check",
-            Command::Next => "next",
-            Command::Prev => "prev",
-            Command::Spans => "spans",
-            Command::Sum => "sum",
-            Command::Show => "show",
-            Command::Bits => "bits",
-            Command::Cal => "cal",
-            Command::Explain => "explain",
-            Command::Describe => "describe",
-            Command::Lint => "lint",
-            Command::Keys => "keys",
-            Command::Get => "get",
-            Command::Set => "set",
-            Command::Completions => "completions",
-            Command::Help | Command::Version => return Ok(()),
-        };
+        if matches!(self.command, Command::Help | Command::Version) {
+            return Ok(());
+        }
         let allowed = Self::allowed(self.command);
         match typed.iter().find(|t| !allowed.contains(&long(t).as_str()) && !matches!(t.as_str(), "--help" | "-h" | "--version" | "-V")) {
-            Some(option) => Err(format!("{name} does not use {option}")),
+            Some(option) => Err(format!("{} does not use {option}", self.name())),
             None => Ok(()),
         }
     }

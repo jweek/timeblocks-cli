@@ -34,7 +34,7 @@ commands:
   set      set a property in the file of -f: tb set '@call.color' '#F59E0B'
   completions  print a completion script for bash, zsh, fish or powershell
   explain  the schedule with every operation in parentheses
-  bits     the bits of a window of ticks for each query, as handle, label and bits on a line (--format hex, --json)
+  bits     the bits of a window of ticks for each query, as handle, label and bits on a line (--format hex or json)
   describe a short English description, such as 'Mon–Fri 9–17 except 12–13'
   cal      a day, week, month or year as a calendar coloured by how much the queries cover it (--view, --watch)
   show     draw one timeline row per schedule: tb show '@office: DW(mon-fri) AND H(9-17) @oncall: DW(sat,sun)' ...
@@ -48,7 +48,8 @@ options:
                 the length of the window, in y, m, w, d, h, n (minute) and s terms: '90n', '1y + 6m'
   --to <time>   the other end of the window, written as --from is, and not included. prev and spans
                 --back look back, so it is before the start. -d or --to, not both
-  --json        check, next, prev, spans, sum, keys and get print one JSON object
+  --format <f>  json: check, next, prev, spans, sum, keys, get and bits print one JSON object.
+                html or utf8: how show and cal draw. bits also has 01 and hex
   -n <count>    spans: how many (default 5)
   --back        spans: the last ones before --from, not the next
   --each        spans: the spans of each query of the subset, labelled, not of them joined
@@ -66,14 +67,14 @@ and spans look no further (default: 5 years); sum needs --from and an end
 bits options:
   -i <interval> the length of a tick, also whole months and years: 1m, 3m, 1y (default: the file's '@.interval', else 1h)
   -d <duration> the length of the window (default: the file's '@.duration', else 1w)
-  --format <f>  01 (default) or hex
+  --format <f>  01 (default), hex or json
 
 cal options:
   --view <v>    day, week, month (default) or year; --from <time> is the date it holds
   --week-start <d>
                 mon (default) or sun
   -d, --to      draw every period of the view that the window touches
-  --color, --watch
+  --color, --watch, --format
                 as for show; with --watch: h/l move a period, k/j change the view, t resets, q quits
 
 show options:
@@ -88,6 +89,9 @@ show options:
   -w, --width <n>
                 the number of columns (default: the file's '@.x-width', else the width of $COLUMNS, else 100, less the labels)
   --color <c>   always, never or auto (default: auto)
+  --format html one <pre> of HTML, in full colour, to save, paste or mail. Not with --watch
+  --format utf8 coloured squares, to paste into a message: 14 to a row unless -w says. cal has no year
+                view in it. Not with --watch or --color
 
 keys and get read -f or the text given after the property, and keys --all prints every @name.key.
 A word -- ends the options, so a value of set may start with a dash.

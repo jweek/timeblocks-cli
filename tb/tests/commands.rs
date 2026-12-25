@@ -65,12 +65,12 @@ fn next_and_prev_print_a_wall_clock_that_is_a_valid_at() {
 
 #[test]
 fn next_json_and_none() {
-    let json = tb(&["next", "DW(fri) AND RDM(1-7)", "--tz", "America/Chicago", "--at", "2026/12/22", "--json"]);
+    let json = tb(&["next", "DW(fri) AND RDM(1-7)", "--tz", "America/Chicago", "--at", "2026/12/22", "--format", "json"]);
     assert_eq!(
         json.out,
         "{\"wall\": \"2026/12/25 00:00:00\", \"instant\": \"2026-12-25T06:00:00Z\", \"zone\": \"America/Chicago\"}"
     );
-    let none = tb(&["next", "Y(2000)", "--tz", "UTC", "--at", "2026/12/22", "--json"]);
+    let none = tb(&["next", "Y(2000)", "--tz", "UTC", "--at", "2026/12/22", "--format", "json"]);
     assert_eq!(none.code, 1);
     assert_eq!(none.out, "{\"wall\": null, \"instant\": null, \"zone\": \"UTC\"}");
     let plain = tb(&["next", "Y(2000)", "--tz", "UTC", "--at", "2026/12/22"]);
@@ -243,7 +243,7 @@ fn spans_back_lists_the_nearest_in_time_order() {
 
 #[test]
 fn spans_json_quiet_and_exits() {
-    let json = with(&["spans", "H(9-17)", "-n", "1", "--json"], &AT);
+    let json = with(&["spans", "H(9-17)", "-n", "1", "--format", "json"], &AT);
     assert_eq!(
         json.out,
         "{\"zone\": \"UTC\", \"spans\": [{\"start\": \"2026/12/22 10:00:00\", \"end\": \"2026/12/22 17:00:00\", \"startInstant\": \"2026-12-22T10:00:00Z\", \"endInstant\": \"2026-12-22T17:00:00Z\", \"seconds\": 25200}]}"
@@ -254,7 +254,7 @@ fn spans_json_quiet_and_exits() {
     assert_eq!(with(&["spans", "H(9-17)", "-n", "0"], &AT).code, 2);
     assert_eq!(with(&["spans", "H(9-17)", "-n", "10001"], &AT).code, 2);
     assert_eq!(with(&["spans", "XX"], &AT).code, 2);
-    let open = with(&["spans", "ALL", "--json", "-d", "1d"], &AT);
+    let open = with(&["spans", "ALL", "--format", "json", "-d", "1d"], &AT);
     assert!(open.out.contains("\"end\": null") && open.out.contains("\"seconds\": null"));
 }
 
@@ -263,7 +263,7 @@ fn spans_follow_a_skipped_hour() {
     // New York skips 2:00 to 3:00 on 2023/3/12: a run of the wall hours 1 to 4 lasts two real hours
     let run = tb(&["spans", "H(1-4)", "--tz", "America/New_York", "--at", "2023/3/12", "-n", "1"]);
     assert_eq!(run.out, "2023/3/12 01:00:00 to 2023/3/12 04:00:00");
-    let json = tb(&["spans", "H(1-4)", "--tz", "America/New_York", "--at", "2023/3/12", "-n", "1", "--json"]);
+    let json = tb(&["spans", "H(1-4)", "--tz", "America/New_York", "--at", "2023/3/12", "-n", "1", "--format", "json"]);
     assert!(json.out.contains("\"seconds\": 7200"));
 }
 
@@ -286,7 +286,7 @@ fn sum_counts_ticks_with_u_and_checks_the_window() {
     assert_eq!(with(&["sum", "H(9-17)", "-u", "1d"], &WEEK).out, "7 of 7");
     assert_eq!(with(&["sum", "DW(sat)", "-u", "1d"], &WEEK).out, "1 of 7");
     assert_eq!(with(&["sum", "H(9-17)", "-u", "6h"], &WEEK).out, "14 of 28");
-    let json = with(&["sum", "DW(sat)", "-u", "1d", "--json"], &WEEK);
+    let json = with(&["sum", "DW(sat)", "-u", "1d", "--format", "json"], &WEEK);
     assert_eq!(json.out, "{\"zone\": \"UTC\", \"seconds\": 86400, \"ticks\": 1, \"of\": 7}");
     let bad = with(&["sum", "H(9-17)", "-u", "5d"], &WEEK);
     assert_eq!(bad.code, 2);
@@ -307,12 +307,12 @@ fn sum_counts_the_seconds_that_pass_over_a_clock_change() {
 #[test]
 fn check_json_says_what_was_asked_and_answered() {
     let at = ["--tz", "UTC", "--at", "2026/12/22 10:00"];
-    assert_eq!(with(&["check", "H(10)", "--json"], &at).out, "{\"on\": true, \"wall\": \"2026/12/22 10:00:00\", \"seconds\": 60, \"zone\": \"UTC\"}");
-    let day = with(&["check", "H(23)", "--json", "--at", "2026/12/22"], &["--tz", "UTC"]);
+    assert_eq!(with(&["check", "H(10)", "--format", "json"], &at).out, "{\"on\": true, \"wall\": \"2026/12/22 10:00:00\", \"seconds\": 60, \"zone\": \"UTC\"}");
+    let day = with(&["check", "H(23)", "--format", "json", "--at", "2026/12/22"], &["--tz", "UTC"]);
     assert_eq!(day.out, "{\"on\": true, \"wall\": \"2026/12/22 00:00:00\", \"seconds\": 86400, \"zone\": \"UTC\"}");
-    let off = with(&["check", "H(9)", "--json", "-d", "30n"], &at);
+    let off = with(&["check", "H(9)", "--format", "json", "-d", "30n"], &at);
     assert!(off.code == 1 && off.out.contains("\"on\": false") && off.out.contains("\"seconds\": 1800"));
-    assert!(with(&["check", "H(10)", "--json", "-q"], &at).out.is_empty());
+    assert!(with(&["check", "H(10)", "--format", "json", "-q"], &at).out.is_empty());
 }
 
 fn tb_env(args: &[&str], zone: &str) -> Run {
@@ -327,7 +327,7 @@ fn tb_env(args: &[&str], zone: &str) -> Run {
 #[test]
 fn tb_tz_is_the_zone_unless_tz_is_given() {
     // 15:00 UTC is 10:00 in New York in December
-    let ask = ["check", "H(10)", "--at", "2026/12/22 10:00", "--json"];
+    let ask = ["check", "H(10)", "--at", "2026/12/22 10:00", "--format", "json"];
     assert!(tb_env(&ask, "America/New_York").out.contains("\"zone\": \"America/New_York\"") && tb_env(&ask, "America/New_York").code == 0);
     let both = [&ask[..], &["--tz", "UTC"]].concat();
     assert!(tb_env(&both, "America/New_York").out.contains("\"zone\": \"UTC\""));
@@ -787,7 +787,7 @@ fn several_targets_are_checked_each_and_joined_for_the_rest() {
     assert_eq!((one.code, one.out.trim()), (0, "on"));
     let both = with(&["check", "-f", &f, "@a@b"], &at);
     assert_eq!((both.code, both.out.as_str()), (1, "Nine: on\nb: off"));
-    let json = with(&["check", "-f", &f, "--all", "--json"], &at);
+    let json = with(&["check", "-f", &f, "--all", "--format", "json"], &at);
     assert!(json.out.starts_with("[{\"label\": \"Nine\", \"on\": true"), "{}", json.out);
     // next, prev, spans and sum work on the union
     let next = with(&["next", "-f", &f, "@a@b"], &["--tz", "UTC", "--at", "2026/12/22 0:00:00"]);
@@ -824,7 +824,7 @@ fn spans_each_lists_each_target_with_its_handle_and_label() {
     assert_eq!(text.out, "Nine: 2026/12/22 09:00:00 to 2026/12/22 10:00:00\nb: 2026/12/22 10:00:00 to 2026/12/22 11:00:00");
     let joined = with(&["spans", "-f", &f, "@a@b"], &base);
     assert_eq!(joined.out, "2026/12/22 09:00:00 to 2026/12/22 11:00:00");
-    let json = with(&["spans", "-f", &f, "--each", "--json", "@a"], &base);
+    let json = with(&["spans", "-f", &f, "--each", "--format", "json", "@a"], &base);
     assert!(json.out.contains("\"handle\": \"a\", \"label\": \"Nine\", \"spans\": [{"), "{}", json.out);
 }
 
@@ -869,15 +869,14 @@ fn bits_hex_json_settings_and_errors() {
     // 1110000111 packed four to a digit, the last padded: 1110 0001 1100
     let hex = with(&["bits", "-f", &f, "--format", "hex"], &base);
     assert_eq!(hex.out, "a\ta\te1c", "{}", hex.err);
-    let json = with(&["bits", "-f", &f, "--json"], &base);
+    let json = with(&["bits", "-f", &f, "--format", "json"], &base);
     assert_eq!(
         json.out,
         "{\"zone\": \"UTC\", \"from\": \"2026/12/21 00:00:00\", \"fromInstant\": \"2026-12-21T00:00:00Z\", \"interval\": 86400, \"months\": null, \"count\": 10, \"format\": \"01\", \"queries\": [{\"handle\": \"a\", \"label\": \"a\", \"bits\": \"1110000111\"}]}"
     );
-    assert!(with(&["bits", "-f", &f, "--json", "--format", "hex"], &base).out.contains("\"format\": \"hex\""));
-    // -w wins over the setting
+        // -w wins over the setting
     assert_eq!(with(&["bits", "-f", &f, "-d", "3d"], &base).out, "a\ta\t111");
-    assert_eq!(with(&["bits", "-f", &f, "--format", "x"], &base).err, "--format \"x\" is not 01 or hex");
+    assert_eq!(with(&["bits", "-f", &f, "--format", "x"], &base).err.lines().next(), Some("bits has no --format x: it has 01, hex, json"));
     assert_eq!(with(&["bits", "ALL", "-d", "1000001s", "-i", "1s"], &base).err, "the window is more than 1,000,000 ticks");
     assert_eq!(with(&["bits", "ALL", "-d", "0d"], &base).err, "-d must be longer than 0");
     assert_eq!(with(&["bits", "DW(mon"], &base).code, 2);
@@ -914,7 +913,7 @@ fn bits_window_is_a_duration_of_days_months_and_years() {
 fn bits_with_a_day_that_does_not_exist_has_no_ticks() {
     let empty = tb(&["bits", "DW(mon)", "--tz", "UTC", "--from", "2026/2/30", "-d", "1d"]);
     assert_eq!((empty.code, empty.out.as_str()), (0, "\tDW(mon)"));
-    let json = tb(&["bits", "DW(mon)", "--tz", "UTC", "--from", "2026/2/30", "--json"]);
+    let json = tb(&["bits", "DW(mon)", "--tz", "UTC", "--from", "2026/2/30", "--format", "json"]);
     assert!(json.out.contains("\"from\": null, \"fromInstant\": null") && json.out.contains("\"count\": 0"), "{}", json.out);
     // an end that lands on a day that does not exist
     assert_eq!(tb(&["bits", "ALL", "--tz", "UTC", "--from", "2026/1/31", "-d", "1m"]).out, "\tALL");
@@ -930,8 +929,8 @@ fn a_method_refuses_the_options_it_does_not_use() {
     assert_eq!(refused(&["bits", "ALL", "-w", "5"]), "bits does not use -w");
     assert_eq!(refused(&["cal", "ALL", "-i", "1d"]), "cal does not use -i");
     assert_eq!(refused(&["explain", "ALL", "--at", "2026/12/21"]), "explain does not use --at");
-    assert_eq!(refused(&["describe", "ALL", "--json"]), "describe does not use --json");
-    assert_eq!(refused(&["check", "ALL", "--format", "hex"]), "check does not use --format");
+    assert_eq!(refused(&["describe", "ALL", "--format", "json"]), "describe does not use --format");
+    assert_eq!(refused(&["check", "ALL", "--format", "hex"]), "check has no --format hex: it has json");
     assert_eq!(refused(&["explain", "ALL", "-d", "1d"]), "explain does not use -d");
     assert_eq!(refused(&["spans", "ALL", "--watch"]), "spans does not use --watch");
     assert_eq!(refused(&["lint", "--tz", "UTC"]), "lint does not use --tz");
@@ -989,7 +988,7 @@ fn cal_colours_blend_and_dst_days_are_whole() {
 #[test]
 fn a_file_zone_sits_between_tz_and_tb_tz() {
     let f = file_with("zone.tb", "@a: H(9)\n@.zone: America/New_York\n");
-    let ask = ["check", "-f", &f, "--at", "2026/12/22 9:00", "--json"];
+    let ask = ["check", "-f", &f, "--at", "2026/12/22 9:00", "--format", "json"];
     assert!(tb_env(&ask, "UTC").out.contains("\"zone\": \"America/New_York\""));
     let over = [&ask[..], &["--tz", "UTC"]].concat();
     assert!(tb_env(&over, "Asia/Tokyo").out.contains("\"zone\": \"UTC\""));
@@ -1106,12 +1105,12 @@ fn get_and_keys_read_the_properties() {
 #[test]
 fn get_and_keys_print_json() {
     let f = file_with("json.tb", PROPERTIES);
-    assert_eq!(tb(&["get", "@call.label", "-f", &f, "--json"]).out, r#"{"handle": "Call", "key": "label", "value": "On \"call\""}"#);
-    let unset = tb(&["get", "@.column", "-f", &f, "--json"]);
+    assert_eq!(tb(&["get", "@call.label", "-f", &f, "--format", "json"]).out, r#"{"handle": "Call", "key": "label", "value": "On \"call\""}"#);
+    let unset = tb(&["get", "@.column", "-f", &f, "--format", "json"]);
     assert_eq!((unset.code, unset.out.as_str()), (1, r#"{"handle": null, "key": "column", "value": null}"#));
-    assert_eq!(tb(&["keys", "@bad", "-f", &f, "--json"]).out, r#"{"handle": "bad", "keys": ["note"]}"#);
+    assert_eq!(tb(&["keys", "@bad", "-f", &f, "--format", "json"]).out, r#"{"handle": "bad", "keys": ["note"]}"#);
     assert_eq!(
-        tb(&["keys", "--all", "-f", &f, "--json"]).out,
+        tb(&["keys", "--all", "-f", &f, "--format", "json"]).out,
         r#"{"set": {"zone": "UTC"}, "queries": [{"handle": "Call", "label": "On \"call\"", "properties": {"label": "On \"call\"", "x-on-activated": "echo hi"}}, {"handle": "bad", "label": "bad", "properties": {"note": "broken"}}]}"#
     );
 }
@@ -1148,4 +1147,113 @@ fn properties_that_cannot_be_read_or_set_exit_2() {
         assert_eq!(tb(args).code, 2, "{args:?}");
     }
     assert_eq!(std::fs::read_to_string(&f).unwrap(), PROPERTIES);
+}
+
+/// the text of HTML output, with its tags taken out and its entities undone
+fn untagged(html: &str) -> String {
+    let mut text = String::new();
+    let mut tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => tag = true,
+            '>' => tag = false,
+            c if !tag => text.push(c),
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        let end = at + rest[at..].find(';').unwrap();
+        out.push(match &rest[at + 1..end] {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            number => char::from_u32(u32::from_str_radix(number.strip_prefix("#x").unwrap(), 16).unwrap()).unwrap(),
+        });
+        rest = &rest[end + 1..];
+    }
+    out + rest
+}
+
+#[test]
+fn html_holds_the_same_text_as_the_drawing() {
+    let f = file_with("html.tb", "@a: DW(mon-fri) AND H(9-17)\n@a.label: R&D <é>\n@a.color: #FF8800\n@b: H(1)\n");
+    let base = ["-f", &f, "--all", "--tz", "UTC", "--from", "2026/12/23"];
+    let drawings: [&[&str]; 5] = [&["show"], &["cal", "--view", "day"], &["cal", "--view", "week"], &["cal", "--view", "month"], &["cal", "--view", "year"]];
+    for drawing in drawings {
+        let plain = with(drawing, &[&base[..], &["--color", "never"]].concat());
+        let html = with(drawing, &[&base[..], &["--color", "never", "--format", "html"]].concat());
+        assert_eq!(html.code, 0, "{drawing:?}: {}", html.err);
+        assert!(html.out.starts_with("<pre style=\"") && html.out.ends_with("</pre>") && !html.out.contains("<span"), "{}", html.out);
+        assert!(html.out.is_ascii(), "{drawing:?}");
+        assert_eq!(untagged(&html.out).trim_end(), plain.out, "{drawing:?}");
+
+        let colour = with(drawing, &[&base[..], &["--format", "html"]].concat());
+        assert!(colour.out.is_ascii() && colour.out.contains("#ff8800"), "{drawing:?}: {}", colour.out);
+        assert!(colour.out.lines().all(|line| line.len() <= 998), "{drawing:?}");
+        assert!(!colour.out.contains('\x1b'));
+        assert_eq!(colour.out.matches("<span").count(), colour.out.matches("</span>").count());
+    }
+}
+
+#[test]
+fn html_marks_today_and_is_only_for_drawings() {
+    let today = tb(&["cal", "H(1)", "--tz", "UTC", "--format", "html"]);
+    assert!(today.out.contains("text-decoration:underline"), "{}", today.out);
+    for command in ["show", "cal"] {
+        for (other, why) in [("--watch", "--format html draws once: it cannot be used with --watch".to_string()), ("--json", "--json is now --format json".to_string())] {
+            let run = tb(&[command, "H(1)", "--tz", "UTC", "--format", "html", other]);
+            assert_eq!((run.code, run.out.as_str(), run.err.lines().next()), (2, "", Some(why.as_str())));
+        }
+    }
+    assert_eq!(tb(&["spans", "H(1)", "--tz", "UTC", "--format", "html"]).err.lines().next(), Some("spans has no --format html: it has json"));
+}
+
+#[test]
+fn a_plain_timeline_is_ascii() {
+    let f = file_with("ascii.tb", "@a: ALL\n@a.label: a label far too long for a row\n");
+    let run = tb(&["show", "-f", &f, "--tz", "UTC", "--color", "never"]);
+    assert!(run.out.is_ascii() && run.out.contains("a label far too l...  #") && run.out.ends_with("^ now"), "{}", run.out);
+}
+
+#[test]
+fn utf8_draws_in_squares() {
+    let f = file_with("utf8.tb", "@a: DW(mon-fri) AND H(9-17)\n@a.label: Office\n@a.color: #F59E0B\n@b: DW(fri) AND H(12-24)\n@b.color: #F59E0B\n");
+    let base = ["-f", &f, "--all", "--tz", "UTC", "--from", "2026/12/21", "--format", "utf8"];
+    let show = with(&["show", "-w", "7", "-d", "7d"], &base);
+    assert_eq!(show.out, "2026/12/21 00:00 to 2026/12/28 00:00  UTC  1d per square\n🟧🟧🟧🟧🟧⬜⬜  Office\n⬜⬜⬜⬜🟨⬜⬜  b", "{}", show.err);
+    assert_eq!(with(&["show"], &base).out.lines().nth(1).map(|l| l.split("  ").next().unwrap_or("").chars().count()), Some(14));
+
+    let month = with(&["cal"], &base);
+    let lines: Vec<&str> = month.out.lines().collect();
+    assert_eq!(lines[..3], ["December 2026  UTC", "🔳🟧🟧🟧⬛⬜⬜  1-6", "🟧🟧🟧🟧⬛⬜⬜  7-13"], "{}", month.err);
+    assert_eq!(lines[5..], ["🟧🟧🟧🟧🔳🔳🔳  28-31", "🟧 Office", "🟨 b", "⬛ more than one"]);
+
+    let week = with(&["cal", "--view", "week"], &base);
+    let lines: Vec<&str> = week.out.lines().collect();
+    assert_eq!(lines[1], "Mon 21, Tue 22, Wed 23, Thu 24, Fri 25, Sat 26, Sun 27");
+    assert_eq!((lines[2 + 9], lines[2 + 12], lines[2 + 17]), ("09 🟧🟧🟧🟧🟧⬜⬜", "12 🟧🟧🟧🟧⬛⬜⬜", "17 ⬜⬜⬜⬜🟨⬜⬜"));
+
+    let day = with(&["cal", "--view", "day"], &base);
+    assert_eq!(day.out.lines().nth(1 + 9), Some("09 🟧"), "{}", day.out);
+    for run in [show, month, week, day] {
+        assert!(!run.out.contains('\x1b'));
+    }
+}
+
+#[test]
+fn each_command_has_its_own_formats() {
+    let refused = |words: &[&str]| {
+        let run = tb(words);
+        assert_eq!((run.code, run.out.as_str()), (2, ""), "{words:?}");
+        run.err.lines().next().unwrap_or("").to_string()
+    };
+    assert_eq!(refused(&["cal", "ALL", "--format", "json"]), "cal has no --format json: it has html, utf8");
+    assert_eq!(refused(&["bits", "ALL", "--format", "utf8"]), "bits has no --format utf8: it has 01, hex, json");
+    assert_eq!(refused(&["lint", "--format", "json"]), "lint does not use --format");
+    assert_eq!(refused(&["show", "ALL", "--format", "utf8", "--watch"]), "--format utf8 draws once: it cannot be used with --watch");
+    assert_eq!(refused(&["show", "ALL", "--format", "utf8", "--color", "never"]), "--format utf8 has its own colors: it cannot be used with --color");
+    assert_eq!(refused(&["cal", "ALL", "--format", "utf8", "--view", "year"]), "--format utf8 has no year view: use day, week or month");
 }

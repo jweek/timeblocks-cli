@@ -3,7 +3,9 @@
 use crate::args::Args;
 use crate::axis::Axis;
 use crate::cli::Cli;
+use crate::html::Html;
 use crate::color::{Color, Rgb};
+use crate::square::Square;
 use crate::subset::Subset;
 use std::fmt::Write;
 use crate::glyph::Glyph;
@@ -28,7 +30,8 @@ pub struct Show;
 impl Show {
     /// draws the rows and prints them
     pub fn run(args: &Args) -> Result<(), String> {
-        print!("{}", Self::render(args)?);
+        let drawing = Self::render(args)?;
+        print!("{}", if args.format.as_deref() == Some("html") { Html::pre(&drawing) } else { drawing });
         Ok(())
     }
 
@@ -44,14 +47,20 @@ impl Show {
         let subset = Subset::resolve(args)?;
         let source = &subset.source;
         let zone = Cli::zone(args, &subset.source)?;
-        let color = Color::detect(args.color.as_deref())?;
+        let color = match args.format.as_deref() {
+            // the squares carry the color
+            Some("utf8") => Color::Plain,
+            format => Color::detect(args.color.as_deref(), format == Some("html"))?,
+        };
         let mut rows = Vec::new();
         for query in &subset.list {
             let schedule = Schedule::new(&query.expression, &zone).map_err(|e| match &query.prefix {
                 Some(name) => format!("{name}: {}", e.message()),
                 None => e.message().to_string(),
             })?;
-            rows.push(Row { label: Self::fit(&query.label), schedule, color: query.color });
+            let utf8 = args.format.as_deref() == Some("utf8");
+            let label = if utf8 { query.label.clone() } else { Self::fit(&query.label, color) };
+            rows.push(Row { label, schedule, color: query.color });
         }
 
         let label_width = rows.iter().map(|r| r.label.chars().count()).max().unwrap_or(0) + 2;
@@ -60,6 +69,9 @@ impl Show {
             (None, Some((text, _))) => Some((text.to_string(), "@.x-width")),
             _ => None,
         };
+        // a line of squares has to fit a phone
+        let squares = args.format.as_deref() == Some("utf8");
+        let width = width.or_else(|| squares.then(|| ("14".to_string(), "--width")));
         let columns = Self::columns(width, label_width)?;
         let window = Window::build(args, &zone, Window::interval(args, source)?, columns)?;
         let base = window.timeline;
@@ -68,7 +80,11 @@ impl Show {
         let from = if *view == View::default() { window.from } else { Window::instant(clock, timeline.start)? };
         let start = timeline.start;
         let end = start.checked_add(SignedDuration::from_secs(timeline.span)).map_err(|e| e.to_string())?;
-        let _ = writeln!(out, "{} to {}  {}  {} per column", Self::stamp(start), Self::stamp(end), zone, timeline.column_text());
+        let cell = if squares { "square" } else { "column" };
+        let _ = writeln!(out, "{} to {}  {}  {} per {cell}", Self::stamp(start), Self::stamp(end), zone, timeline.column_text());
+        if squares {
+            return Ok((out + &Self::squares(&rows, from, timeline)?, base));
+        }
         let _ = writeln!(out, "{}{}", " ".repeat(label_width), Axis::line(&timeline));
 
         let limits = Limits::default();
@@ -90,7 +106,9 @@ impl Show {
 
         match timeline.column_of(Window::datetime(clock, now)?) {
             Some(column) => {
-                let _ = writeln!(out, "{}▲ now", " ".repeat(label_width + column));
+                // plain output is often piped, where a character past ASCII can be misread
+                let marker = if color == Color::Plain { '^' } else { '▲' };
+                let _ = writeln!(out, "{}{marker} now", " ".repeat(label_width + column));
             }
             // the line stays, so the keys below do not move when now leaves the window
             None if keys => out.push('\n'),
@@ -102,13 +120,28 @@ impl Show {
         Ok((out, base))
     }
 
-    fn fit(label: &str) -> String {
+    /// a line of squares for each row, with its label after them
+    fn squares(rows: &[Row], from: i64, timeline: &Timeline) -> Result<String, String> {
+        let squares = Square::assign(&rows.iter().map(|r| r.color).collect::<Vec<_>>());
+        let mut out = String::new();
+        for (row, square) in rows.iter().zip(squares) {
+            let bits = row
+                .schedule
+                .range(from, Tick::Seconds(timeline.column), timeline.columns, &Limits::default())
+                .map_err(|e| format!("{}: {}", row.label, e.message()))?;
+            let line: String = (0..timeline.columns).map(|i| Square::cell(&[bits.get(i)], &[square])).collect();
+            let _ = writeln!(out, "{line}  {}", row.label);
+        }
+        Ok(out)
+    }
+
+    /// a long label is cut short and says so
+    fn fit(label: &str, color: Color) -> String {
         if label.chars().count() <= LABEL_MAX {
             return label.to_string();
         }
-        let mut short: String = label.chars().take(LABEL_MAX - 1).collect();
-        short.push('…');
-        short
+        let more = if color == Color::Plain { "..." } else { "…" };
+        label.chars().take(LABEL_MAX - more.chars().count()).chain(more.chars()).collect()
     }
 
     /// the number of columns: --width, else what is left of the terminal after the labels
