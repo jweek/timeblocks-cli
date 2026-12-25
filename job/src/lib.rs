@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod args;
+pub mod change;
+pub mod daylight;
 pub mod dryrun;
 pub mod hook;
 pub mod job;
@@ -11,6 +13,7 @@ pub mod memory;
 pub mod record;
 pub mod runner;
 pub mod scheduler;
+pub mod seen;
 pub mod shell;
 pub mod signals;
 pub mod stamp;

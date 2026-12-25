@@ -189,13 +189,13 @@ impl ConvT {
             // seconds range
             Self::range_s(out, l_secs, r_secs, l_mins, l_hours);
         } else {
-            // output second end caps
+            // output second end caps. A piece with equal ends would be one point, so it is left out
             if l_prec == Precision::S {
                 offset_ln = 1;
                 Self::range_s(out, l_secs, 60, l_mins, l_hours);
                 add_or = true;
             }
-            if r_prec == Precision::S {
+            if r_prec == Precision::S && r_secs > 0 {
                 if add_or {
                     out.or();
                 }
@@ -204,21 +204,25 @@ impl ConvT {
             }
             if l_hours == r_hours {
                 // same hour, add minute range
-                if add_or {
-                    out.or();
-                }
-                Self::range_n(out, l_mins + offset_ln, r_mins, l_hours);
-            } else {
-                // output minute end caps
-                if l_prec != Precision::H {
+                if l_mins + offset_ln < r_mins {
                     if add_or {
                         out.or();
                     }
-                    Self::range_n(out, l_mins + offset_ln, 60, l_hours);
-                    add_or = true;
+                    Self::range_n(out, l_mins + offset_ln, r_mins, l_hours);
+                }
+            } else {
+                // output minute end caps
+                if l_prec != Precision::H {
+                    if l_mins + offset_ln < 60 {
+                        if add_or {
+                            out.or();
+                        }
+                        Self::range_n(out, l_mins + offset_ln, 60, l_hours);
+                        add_or = true;
+                    }
                     offset_lh = 1;
                 }
-                if r_prec != Precision::H {
+                if r_prec != Precision::H && r_mins > 0 {
                     if add_or {
                         out.or();
                     }

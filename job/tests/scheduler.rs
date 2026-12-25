@@ -195,3 +195,10 @@ fn a_long_downtime_keeps_the_last_ten_thousand_spans() {
     assert_eq!(plan.run[0].spans.len(), 9_999);
     assert_eq!(plan.run[0].spans.last().unwrap().start, at(27, 23, 58, 30));
 }
+
+#[test]
+fn a_command_has_no_timeout_and_a_trigger_is_late_for_a_minute_unless_the_file_says() {
+    let jobs = jobs("@a: H(9)\n@a.x-on-activated: on\n@a.x-on-tick: tick\n@a.x-on-tick-timeout: 6h\n");
+    let job = &jobs.list[0];
+    assert_eq!((job.timeout(Hook::Activated), job.timeout(Hook::Tick), job.miss_timer), (0, 21_600, 60));
+}

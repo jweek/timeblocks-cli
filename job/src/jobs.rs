@@ -1,7 +1,7 @@
 //! The jobs of a tb file.
 
 use crate::hook::Hook;
-use crate::job::{Job, DEFAULT_SECONDS};
+use crate::job::{Job, DEFAULT_MISS_TIMER};
 use std::collections::BTreeMap;
 use tbfile::{Level, TbFile};
 use timeblocks::cli::Cli;
@@ -68,12 +68,13 @@ impl Jobs {
             };
             let miss_timer = match value("x-miss-timer") {
                 Some(meta) => Self::seconds(&meta.value, 1).map_err(|e| format!("{}: x-miss-timer {e}", meta.row))?,
-                None => DEFAULT_SECONDS,
+                None => DEFAULT_MISS_TIMER,
             };
             let expression = file.expand_entry(index).map_err(|p| format!("{}: {}: {}", p.row, p.label, p.message))?;
             let schedule = Schedule::new(&expression, &zone).map_err(|e| format!("{}: {name}: {}", entry.row, e.message()))?;
+            let wall = Schedule::new(&expression, "UTC").map_err(|e| format!("{}: {name}: {}", entry.row, e.message()))?;
             let label = file.label(&name).unwrap_or(&name).to_string();
-            list.push(Job { name, label, expression, schedule, commands, timeouts, interval, miss_timer });
+            list.push(Job { name, label, expression, schedule, wall, commands, timeouts, interval, miss_timer });
         }
         Ok(Jobs { zone, list })
     }

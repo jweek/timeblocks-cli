@@ -1,10 +1,10 @@
 //! Decides what is due. It reads no clock and runs nothing: each `step` is told the time.
 
+use crate::daylight::Daylight;
 use crate::hook::Hook;
 use crate::job::Job;
 use crate::memory::{Known, Memory};
 use crate::stretch::Stretch;
-use crate::timetable::Timetable;
 use crate::trigger::Trigger;
 use std::collections::{BTreeMap, HashSet};
 
@@ -119,26 +119,26 @@ impl Scheduler {
         let from = from.max(known.first_seen).min(now);
         // a trigger before this is missed
         let limit = now - job.miss_timer * 1000;
-        let zone = job.schedule.zone();
+        let daylight = Daylight::of(job);
         let mut missed: Vec<Stretch> = Vec::new();
         let mut run: Vec<Trigger> = Vec::new();
 
         if from < now {
             let mut due: Vec<Trigger> = Vec::new();
             let mut latest_tick: Option<Trigger> = None;
-            for seen in Timetable::spans(&job.schedule, from, now, MOST_MISSED)? {
+            for seen in daylight.spans(from, now, MOST_MISSED)? {
                 let mut whole: Option<Stretch> = None;
-                let mut span = |schedule| -> Result<Stretch, String> {
+                let mut span = || -> Result<Stretch, String> {
                     if whole.is_none() {
-                        whole = Some(Timetable::whole(schedule, seen, from, now)?);
+                        whole = Some(daylight.whole(seen, from, now)?);
                     }
                     Ok(whole.expect("just set"))
                 };
-                if let Some(start) = seen.start {
-                    due.push(Trigger::new(&job.name, Hook::Activated, start, span(&job.schedule)?));
+                if let Some(start) = seen.activation() {
+                    due.push(Trigger::new(&job.name, Hook::Activated, start, span()?));
                 }
-                if let Some(end) = seen.end {
-                    due.push(Trigger::new(&job.name, Hook::Deactivated, end, span(&job.schedule)?));
+                if let Some(end) = seen.deactivation() {
+                    due.push(Trigger::new(&job.name, Hook::Deactivated, end, span()?));
                 }
                 if !job.commands.contains_key(&Hook::Tick) {
                     continue;
@@ -147,17 +147,17 @@ impl Scheduler {
                 let low = seen.start.unwrap_or(from + 1000);
                 let high = seen.end.map(|end| end - 1000).unwrap_or(now);
                 // of the late ones only the latest runs
-                if let Some(at) = Timetable::last_boundary(zone, low.max(limit), high, job.interval) {
-                    latest_tick = Some(Trigger::new(&job.name, Hook::Tick, at, span(&job.schedule)?));
+                if let Some(at) = daylight.last_tick(&seen, low.max(limit), high)? {
+                    latest_tick = Some(Trigger::new(&job.name, Hook::Tick, at, span()?));
                 }
                 // one missed tick is enough to list the span
-                let mut at = Timetable::next_boundary(zone, low - 1000, job.interval);
+                let mut at = daylight.next_tick(&seen, low - 1000)?;
                 while at <= high && at < limit {
                     if !self.seen.contains(&(key.clone(), Hook::Tick, at)) {
-                        due.push(Trigger::new(&job.name, Hook::Tick, at, span(&job.schedule)?));
+                        due.push(Trigger::new(&job.name, Hook::Tick, at, span()?));
                         break;
                     }
-                    at = Timetable::next_boundary(zone, at, job.interval);
+                    at = daylight.next_tick(&seen, at)?;
                 }
             }
             due.extend(latest_tick);
@@ -201,10 +201,10 @@ impl Scheduler {
         }
 
         // bring the job in line with its query
-        let on = Timetable::on(&job.schedule, now)?;
+        let on = daylight.on(now)?;
         let listed = missed.iter().any(|s| s.start <= now && s.end.is_none_or(|end| end > now));
         if on && known.active.is_none() && self.fresh.contains(&key) && !listed {
-            let span = Timetable::stretch_at(&job.schedule, now)?;
+            let span = daylight.stretch_at(now)?;
             known.active = Some(span.start);
             if self.seen.insert((key.clone(), Hook::Activated, now)) {
                 Self::sort_out(job, Trigger::new(&job.name, Hook::Activated, now, span), &mut run, plan);

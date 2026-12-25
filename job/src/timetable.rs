@@ -1,5 +1,6 @@
 //! What a schedule does over time: its spans and its tick boundaries.
 
+use crate::seen::Seen;
 use crate::stretch::Stretch;
 use timeblocks_core::{Limits, Schedule, Zone};
 
@@ -8,13 +9,6 @@ const REACH: i64 = 157_680_000_000;
 const DAY: i64 = 86_400;
 /// the Monday that intervals of a day or more are counted from, in wall seconds
 const MONDAY: i64 = 4 * DAY;
-
-/// the part of a span seen in a window: a side is None if it lies outside
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Seen {
-    pub start: Option<i64>,
-    pub end: Option<i64>,
-}
 
 pub struct Timetable;
 
@@ -27,7 +21,7 @@ impl Timetable {
     /// only if it was off again by `to`
     pub fn spans(schedule: &Schedule, from: i64, to: i64, most: usize) -> Result<Vec<Seen>, String> {
         let spans = schedule.spans_back(from, to + 1000, most, &Limits::default()).map_err(|e| e.message().to_string())?;
-        Ok(spans.iter().map(|s| Seen { start: s.start_ms, end: s.end_ms.filter(|&end| end <= to) }).collect())
+        Ok(spans.iter().map(|s| Seen::of(s.start_ms, s.end_ms.filter(|&end| end <= to))).collect())
     }
 
     /// the whole of the span that is on at `at`

@@ -1,13 +1,13 @@
 //! `tbjob --dry-run`: the triggers of a window, as if nothing were ever down.
 
 use crate::args::Args;
+use crate::daylight::Daylight;
 use crate::hook::Hook;
 use crate::job::Job;
 use crate::jobs::Jobs;
 use crate::shell::Shell;
 use crate::stamp::Stamp;
 use crate::template::Template;
-use crate::timetable::Timetable;
 use crate::trigger::Trigger;
 use std::io::Write;
 use timeblocks::at::At;
@@ -62,24 +62,24 @@ impl DryRun {
         if last <= before {
             return Ok(due);
         }
-        let zone = job.schedule.zone();
+        let daylight = Daylight::of(job);
         let has = |hook| job.commands.contains_key(&hook);
-        for seen in Timetable::spans(&job.schedule, before, last, MOST)? {
+        for seen in daylight.spans(before, last, MOST)? {
             let low = seen.start.unwrap_or(from);
             let high = seen.end.map(|end| end - 1000).unwrap_or(last);
-            let mut at = Timetable::next_boundary(zone, low - 1000, job.interval);
+            let mut at = daylight.next_tick(&seen, low - 1000)?;
             let ticks = has(Hook::Tick) && at <= high;
-            let starts = seen.start.filter(|_| has(Hook::Activated));
-            let ends = seen.end.filter(|_| has(Hook::Deactivated));
+            let starts = seen.activation().filter(|_| has(Hook::Activated));
+            let ends = seen.deactivation().filter(|_| has(Hook::Deactivated));
             if !ticks && starts.is_none() && ends.is_none() {
                 continue;
             }
-            let span = Timetable::whole(&job.schedule, seen, before, last)?;
+            let span = daylight.whole(seen, before, last)?;
             due.extend(starts.map(|at| Trigger::new(&job.name, Hook::Activated, at, span)));
             due.extend(ends.map(|at| Trigger::new(&job.name, Hook::Deactivated, at, span)));
             while ticks && at <= high {
                 due.push(Trigger::new(&job.name, Hook::Tick, at, span));
-                at = Timetable::next_boundary(zone, at, job.interval);
+                at = daylight.next_tick(&seen, at)?;
             }
         }
         Ok(due)

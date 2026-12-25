@@ -1,5 +1,5 @@
 .\" Manual page for tbjob.
-.TH TBJOB 1 "2026-12-25" "timeblocks 0.2.1" "User Commands"
+.TH TBJOB 1 "2026-12-26" "timeblocks 0.3.0" "User Commands"
 .SH NAME
 tbjob \- run commands when the schedules of a tb file turn on and off
 .SH SYNOPSIS
@@ -91,7 +91,7 @@ How late a trigger may run before it is missed. Default: 60 seconds.
 .IB hook \-timeout
 How long the command of a hook may run, as in
 .BR x\-on\-tick\-timeout .
-Default: 60 seconds; 0 is no limit.
+Default: 0, which is no limit.
 .PP
 A value is one line and is taken literally, so a comment cannot follow it.
 .SH PLACEHOLDERS
@@ -121,8 +121,13 @@ The command also reads the spans as JSON on its standard input.
 .SH COMMANDS
 A command runs through
 .BR "sh \-c" ,
+or
+.B "cmd /C"
+on Windows,
 in the folder of the file. It is not waited for. A trigger that finds the same
 hook of the same job still running is skipped.
+A command has no timeout unless the file gives it one, so set one on a command
+that can hang, such as a network call.
 .PP
 When
 .B tbjob
@@ -130,6 +135,17 @@ is stopped, running commands get SIGTERM, then SIGKILL after 10 seconds, and
 are logged as interrupted. Their spans go to
 .B x\-on\-miss
 at the next start.
+.SH DAYLIGHT SAVING
+The first time through the hour repeated in autumn, jobs run as usual. The
+second time, a command runs only if the job would next run it within 2 hours,
+and ticks run again only if
+.B x\-interval
+is 2 hours or less. A command due in the hour skipped in spring runs an hour
+later, unless the job runs within 2 hours of that anyway; a span that starts in
+the skipped hour and lasts past it starts when the clocks jump. A deactivation runs
+only if its activation did: a repeated span is left out whole, and one that
+starts in the repeated hour and lasts past it starts and stops once. A zone
+that changes by something other than an hour is treated the same way.
 .SH FILES
 .TP
 .IB file .state/state.json
