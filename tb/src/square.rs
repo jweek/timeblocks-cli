@@ -16,8 +16,9 @@ const QUERIES: [(&str, Rgb); 7] = [
 pub struct Square;
 
 impl Square {
-    pub const OFF: &'static str = "⬜";
-    pub const SEVERAL: &'static str = "⬛";
+    // U+FE0F asks for the emoji: some fonts, Cascadia Mono among them, have a small outline of their own
+    pub const OFF: &'static str = "⬜\u{FE0F}";
+    pub const SEVERAL: &'static str = "⬛\u{FE0F}";
     pub const OUTSIDE: &'static str = "🔳";
 
     /// a square for each query: the nearest to its color that is free, else the first free one. Past seven they repeat

@@ -1223,18 +1223,18 @@ fn utf8_draws_in_squares() {
     let f = file_with("utf8.tb", "@a: DW(mon-fri) AND H(9-17)\n@a.label: Office\n@a.color: #F59E0B\n@b: DW(fri) AND H(12-24)\n@b.color: #F59E0B\n");
     let base = ["-f", &f, "--all", "--tz", "UTC", "--from", "2026/12/21", "--format", "utf8"];
     let show = with(&["show", "-w", "7", "-d", "7d"], &base);
-    assert_eq!(show.out, "2026/12/21 00:00 to 2026/12/28 00:00  UTC  1d per square\n🟧🟧🟧🟧🟧⬜⬜  Office\n⬜⬜⬜⬜🟨⬜⬜  b", "{}", show.err);
-    assert_eq!(with(&["show"], &base).out.lines().nth(1).map(|l| l.split("  ").next().unwrap_or("").chars().count()), Some(14));
+    assert_eq!(show.out, "2026/12/21 00:00 to 2026/12/28 00:00  UTC  1d per square\n🟧🟧🟧🟧🟧⬜\u{FE0F}⬜\u{FE0F}  Office\n⬜\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}🟨⬜\u{FE0F}⬜\u{FE0F}  b", "{}", show.err);
+    assert_eq!(with(&["show"], &base).out.lines().nth(1).map(|l| l.split("  ").next().unwrap_or("").chars().filter(|&c| c != '\u{FE0F}').count()), Some(14));
 
     let month = with(&["cal"], &base);
     let lines: Vec<&str> = month.out.lines().collect();
-    assert_eq!(lines[..3], ["December 2026  UTC", "🔳🟧🟧🟧⬛⬜⬜  1-6", "🟧🟧🟧🟧⬛⬜⬜  7-13"], "{}", month.err);
-    assert_eq!(lines[5..], ["🟧🟧🟧🟧🔳🔳🔳  28-31", "🟧 Office", "🟨 b", "⬛ more than one"]);
+    assert_eq!(lines[..3], ["December 2026  UTC", "🔳🟧🟧🟧⬛\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}  1-6", "🟧🟧🟧🟧⬛\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}  7-13"], "{}", month.err);
+    assert_eq!(lines[5..], ["🟧🟧🟧🟧🔳🔳🔳  28-31", "🟧 Office", "🟨 b", "⬛\u{FE0F} more than one"]);
 
     let week = with(&["cal", "--view", "week"], &base);
     let lines: Vec<&str> = week.out.lines().collect();
     assert_eq!(lines[1], "Mon 21, Tue 22, Wed 23, Thu 24, Fri 25, Sat 26, Sun 27");
-    assert_eq!((lines[2 + 9], lines[2 + 12], lines[2 + 17]), ("09 🟧🟧🟧🟧🟧⬜⬜", "12 🟧🟧🟧🟧⬛⬜⬜", "17 ⬜⬜⬜⬜🟨⬜⬜"));
+    assert_eq!((lines[2 + 9], lines[2 + 12], lines[2 + 17]), ("09 🟧🟧🟧🟧🟧⬜\u{FE0F}⬜\u{FE0F}", "12 🟧🟧🟧🟧⬛\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}", "17 ⬜\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}⬜\u{FE0F}🟨⬜\u{FE0F}⬜\u{FE0F}"));
 
     let day = with(&["cal", "--view", "day"], &base);
     assert_eq!(day.out.lines().nth(1 + 9), Some("09 🟧"), "{}", day.out);
