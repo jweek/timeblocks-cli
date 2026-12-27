@@ -336,7 +336,11 @@ impl Tokenizer {
         }
         let mut count = 0;
         if args.len() > 3 {
-            match parse_int(&args[3]) {
+            // parse_int stops at what it can't read, so the text has to be a whole number first
+            let digits = args[3].trim();
+            let digits = digits.strip_prefix(['+', '-']).unwrap_or(digits);
+            let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+            match parse_int(&args[3]).filter(|_| whole) {
                 Some(c) if c != 0.0 => count = c.clamp(-1e12, 1e12) as i64,
                 _ => {
                     return Err(format!(

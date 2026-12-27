@@ -246,6 +246,8 @@
 {"kind":"ticks","schedule":"DW(sat) AND RDM(1-7)","zone":"UTC","start":[2200,1,1,0,0,0],"tick":86400,"count":365,"expect":"24,52,87,115,150,178,206,241,269,297,332,360"},
 {"kind":"ticks","schedule":"DW(sat) AND RDM(8-14)","zone":"UTC","start":[2200,1,1,0,0,0],"tick":86400,"count":365,"expect":"17,45,80,108,143,171,199,234,262,290,325,353"},
 {"kind":"ticks","schedule":"RDM(1)","zone":"UTC","start":[2200,1,1,0,0,0],"tick":86400,"count":365,"expect":"30,58,89,119,150,180,211,242,272,303,333,364"},
+{"kind":"error","schedule":"R(2D, 1D, 2027/1/1, 1.5)","message":"Invalid R block count at row:1, col:21-23 \"1.5\""},
+{"kind":"error","schedule":"R(2D, 1D, 2027/1/1, 3x)","message":"Invalid R block count at row:1, col:21-22 \"3X\""},
 {"kind":"error","schedule":"XX","message":"Unrecognized token at row:1, col:1-2 \"XX\""},
 {"kind":"error","schedule":"H(9) AND XX","message":"Unrecognized token at row:1, col:10-11 \"XX\""},
 {"kind":"error","schedule":"H(9) // c\r\nXX","message":"Unrecognized token at row:2, col:1-2 \"XX\""},
