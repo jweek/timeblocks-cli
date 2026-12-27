@@ -11,7 +11,7 @@ pub struct Spans;
 impl Spans {
     fn check(max_spans: usize) -> Result<(), Error> {
         if max_spans < 1 {
-            return Err(Error::Argument("maxRuns must be a whole number, 1 or more".into()));
+            return Err(Error::Argument("maxSpans must be a whole number, 1 or more".into()));
         }
         Ok(())
     }

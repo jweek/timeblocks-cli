@@ -155,6 +155,24 @@ impl TbFile {
         self.pre.check_text(text)
     }
 
+    /// whether a command has `//`, or `/* */`, after a space and outside quotes
+    fn has_comment(command: &str) -> bool {
+        let mut quote = None;
+        let mut spaced = false;
+        for (at, c) in command.char_indices() {
+            let rest = &command[at..];
+            match quote {
+                Some(open) if c == open => quote = None,
+                Some(_) => {}
+                None if c == '"' || c == '\'' => quote = Some(c),
+                None if spaced && (rest.starts_with("//") || rest.starts_with("/*") && rest.ends_with("*/")) => return true,
+                None => {}
+            }
+            spaced = c.is_whitespace();
+        }
+        false
+    }
+
     /// everything wrong with the file, in row order: its layout, each entry read on its own, and what its keys say
     pub fn lint(&self) -> Vec<Finding> {
         let mut found: Vec<Finding> = self.pre.check().into_iter().map(|p| Finding::error(p.row, &p.label, p.message)).collect();
@@ -194,6 +212,10 @@ impl TbFile {
             }
             if !meta.key.starts_with("x-") && !Keys::QUERY.contains(&meta.key.as_str()) {
                 found.push(Finding::warning(meta.row, &meta.name, format!("\"{}\" is not a key tb knows", meta.key)));
+            }
+            // a hook of tbjob is a command line, so what looks like a comment goes to the shell
+            if meta.key.starts_with("x-on-") && !meta.key.ends_with("-timeout") && Self::has_comment(&meta.value) {
+                found.push(Finding::warning(meta.row, &meta.name, format!("{} ends in what looks like a comment, which is part of the command", meta.key)));
             }
         }
         found.sort_by_key(|f| f.row);

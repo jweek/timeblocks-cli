@@ -141,6 +141,17 @@ fn lint_checks_the_metadata() {
 }
 
 #[test]
+fn lint_warns_of_a_comment_after_a_command() {
+    let warned = |command: &str| !TbFile::parse(&format!("@a:\nh(1)\n@a.x-on-activated: {command}\n")).lint().is_empty();
+    for command in ["backup.sh // nightly", "backup.sh //nightly", "backup.sh /* nightly */"] {
+        assert!(warned(command), "{command}");
+    }
+    for command in ["curl https://example.com//a", "echo 'a // b'", "rm /tmp/x /*", "backup.sh"] {
+        assert!(!warned(command), "{command}");
+    }
+}
+
+#[test]
 fn metadata_can_come_before_the_query_it_names() {
     let file = TbFile::parse("@john.color: #123456\n@john:\nh(1)\n");
     assert_eq!(file.color("john"), Some((0x12, 0x34, 0x56)));
